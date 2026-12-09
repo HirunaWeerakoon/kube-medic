@@ -9,6 +9,7 @@ RUN --mount=type=secret,id=extra_ca \
     pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
+COPY runbooks ./runbooks
 
 USER 10001
 EXPOSE 8000

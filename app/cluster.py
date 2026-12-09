@@ -44,14 +44,19 @@ def pod_report(api, namespace: str, pod) -> str:
         lines.append(f"Event {event.type} {event.reason}: {event.message}")
 
     for container in pod.spec.containers:
-        try:
-            log = api.read_namespaced_pod_log(
-                name, namespace, container=container.name, tail_lines=LOG_LINES, previous=True
-            )
-        except client.ApiException:
-            continue
-        if log:
-            lines.append(f"Logs from {container.name} (previous run):\n{log.strip()}")
+        # A crashed container's useful output is in its previous run; a container that
+        # is running but not ready has only current logs.
+        for previous in (True, False):
+            try:
+                log = api.read_namespaced_pod_log(
+                    name, namespace, container=container.name, tail_lines=LOG_LINES, previous=previous
+                )
+            except client.ApiException:
+                continue
+            if log:
+                label = "previous run" if previous else "current run"
+                lines.append(f"Logs from {container.name} ({label}):\n{log.strip()}")
+                break
 
     return "\n".join(lines)
 
