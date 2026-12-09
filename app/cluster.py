@@ -1,0 +1,66 @@
+from kubernetes import client, config
+
+LOG_LINES = 50
+
+
+def make_api() -> client.CoreV1Api:
+    """Use the pod's ServiceAccount inside a cluster, or kubeconfig on your PC."""
+    try:
+        config.load_incluster_config()
+    except config.ConfigException:
+        config.load_kube_config()
+    return client.CoreV1Api()
+
+
+def is_unhealthy(pod) -> bool:
+    if pod.status.phase == "Succeeded":
+        return False
+    statuses = pod.status.container_statuses or []
+    return pod.status.phase != "Running" or not statuses or not all(s.ready for s in statuses)
+
+
+def describe_state(state) -> str:
+    if state is None:
+        return "unknown"
+    if state.waiting:
+        return f"waiting: {state.waiting.reason} {state.waiting.message or ''}".strip()
+    if state.terminated:
+        return f"terminated: {state.terminated.reason} (exit code {state.terminated.exit_code})"
+    return "running" if state.running else "unknown"
+
+
+def pod_report(api, namespace: str, pod) -> str:
+    name = pod.metadata.name
+    lines = [f"Pod {namespace}/{name}", f"Phase: {pod.status.phase}"]
+
+    for status in pod.status.container_statuses or []:
+        lines.append(f"Container {status.name}: image={status.image} restarts={status.restart_count}")
+        lines.append(f"  now: {describe_state(status.state)}")
+        if status.last_state and status.last_state.terminated:
+            lines.append(f"  before: {describe_state(status.last_state)}")
+
+    events = api.list_namespaced_event(namespace, field_selector=f"involvedObject.name={name}")
+    for event in events.items[-10:]:
+        lines.append(f"Event {event.type} {event.reason}: {event.message}")
+
+    for container in pod.spec.containers:
+        try:
+            log = api.read_namespaced_pod_log(
+                name, namespace, container=container.name, tail_lines=LOG_LINES, previous=True
+            )
+        except client.ApiException:
+            continue
+        if log:
+            lines.append(f"Logs from {container.name} (previous run):\n{log.strip()}")
+
+    return "\n".join(lines)
+
+
+def collect_evidence(api, namespace: str, pod_name: str | None = None) -> str:
+    if pod_name:
+        return pod_report(api, namespace, api.read_namespaced_pod(pod_name, namespace))
+
+    unhealthy = [p for p in api.list_namespaced_pod(namespace).items if is_unhealthy(p)]
+    if not unhealthy:
+        return f"No unhealthy pods in namespace {namespace}."
+    return "\n\n".join(pod_report(api, namespace, p) for p in unhealthy[:5])

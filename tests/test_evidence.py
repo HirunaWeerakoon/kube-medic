@@ -1,0 +1,50 @@
+from types import SimpleNamespace as Obj
+
+from fastapi.testclient import TestClient
+
+from app import cluster, main
+
+
+def crashing_pod():
+    state = Obj(waiting=Obj(reason="CrashLoopBackOff", message=None), terminated=None, running=None)
+    status = Obj(name="app", image="busybox", restart_count=3, ready=False, state=state, last_state=None)
+    return Obj(
+        metadata=Obj(name="crash-on-start"),
+        status=Obj(phase="Running", container_statuses=[status]),
+        spec=Obj(containers=[Obj(name="app")]),
+    )
+
+
+class FakeApi:
+    def list_namespaced_pod(self, namespace):
+        return Obj(items=[crashing_pod()])
+
+    def read_namespaced_pod(self, name, namespace):
+        return crashing_pod()
+
+    def list_namespaced_event(self, namespace, field_selector):
+        return Obj(items=[])
+
+    def read_namespaced_pod_log(self, name, namespace, **kwargs):
+        return "ERROR: DATABASE_URL is not set"
+
+
+def test_evidence_contains_state_and_logs():
+    report = cluster.collect_evidence(FakeApi(), "demo")
+    assert "CrashLoopBackOff" in report
+    assert "DATABASE_URL" in report
+
+
+def test_endpoint_returns_evidence():
+    main.app.dependency_overrides[main.get_api] = FakeApi
+    try:
+        response = TestClient(main.app).get("/evidence/demo?pod=crash-on-start")
+    finally:
+        main.app.dependency_overrides.clear()
+    assert response.status_code == 200
+    assert "DATABASE_URL" in response.json()["evidence"]
+
+
+def test_endpoint_rejects_bad_pod_name():
+    response = TestClient(main.app).get("/evidence/demo?pod=x,y=z")
+    assert response.status_code == 422
