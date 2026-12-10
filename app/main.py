@@ -1,4 +1,7 @@
 import logging
+import pathlib
+
+from fastapi.responses import FileResponse
 from functools import lru_cache
 
 from botocore.exceptions import BotoCoreError, ClientError
@@ -13,6 +16,13 @@ NAME_PATTERN = r"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$"
 
 log = logging.getLogger("kube-medic")
 app = FastAPI()
+
+INDEX = pathlib.Path(__file__).parent / "static" / "index.html"
+
+
+@app.get("/")
+def home():
+    return FileResponse(INDEX)
 
 
 @lru_cache
