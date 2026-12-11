@@ -53,7 +53,7 @@ def pod_report(api, namespace: str, pod) -> str:
                 )
             except client.ApiException:
                 continue
-            if log:
+            if log and not log.startswith("unable to retrieve container logs"):
                 label = "previous run" if previous else "current run"
                 lines.append(f"Logs from {container.name} ({label}):\n{log.strip()}")
                 break
