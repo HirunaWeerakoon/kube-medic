@@ -1,0 +1,17 @@
+# AWS runs these parts and hides them, so don't try to monitor them
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeProxy:
+  enabled: false
+
+prometheus:
+  prometheusSpec:
+    # Keep one day of data, which is plenty for a demo
+    retention: 1d
+    # Also pick up monitoring rules we write ourselves
+    serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
