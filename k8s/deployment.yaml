@@ -26,7 +26,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: agent
-          image: kube-medic:dev
+          image: 921276052165.dkr.ecr.us-east-1.amazonaws.com/kube-medic:e90f337114827bb0cacd3550a50b53e9027fc35f
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
