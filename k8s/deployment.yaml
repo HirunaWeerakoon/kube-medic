@@ -56,9 +56,12 @@ kind: Service
 metadata:
   name: kube-medic
   namespace: kube-medic
+  labels:
+    app: kube-medic
 spec:
   selector:
     app: kube-medic
   ports:
-    - port: 80
+    - name: http
+      port: 80
       targetPort: 8000
