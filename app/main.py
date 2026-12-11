@@ -2,10 +2,11 @@ import logging
 import pathlib
 
 from fastapi.responses import FileResponse
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from functools import lru_cache
 
 from botocore.exceptions import BotoCoreError, ClientError
-from fastapi import Depends, FastAPI, HTTPException, Path, Query
+from fastapi import Depends, FastAPI, HTTPException, Path, Query, Response
 from kubernetes.client.exceptions import ApiException
 from pydantic import BaseModel, Field
 
@@ -16,6 +17,14 @@ NAME_PATTERN = r"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$"
 
 log = logging.getLogger("kube-medic")
 app = FastAPI()
+
+DIAGNOSES = Counter("kube_medic_diagnoses_total", "Diagnoses run", ["outcome"])
+MODEL_SECONDS = Histogram("kube_medic_model_seconds", "Time spent waiting for the AI model")
+
+
+@app.get("/metrics")
+def metrics():
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 INDEX = pathlib.Path(__file__).parent / "static" / "index.html"
 
@@ -63,13 +72,18 @@ def ask(body: Question, api=Depends(get_api)):
     found = runbooks.search(f"{body.question}\n{evidence_text}")
     result = {"answer": None, "runbooks": [name for name, _ in found], "evidence": evidence_text}
 
+    outcome = "model_off"
     if llm.model_enabled():
         notes = "\n\n".join(text for _, text in found) or "No matching runbook."
         prompt = f"Question: {body.question}\n\nRunbooks:\n{notes}\n\nEvidence:\n{evidence_text}"
         try:
-            result["answer"] = llm.ask_model(prompt)
+            with MODEL_SECONDS.time():
+                result["answer"] = llm.ask_model(prompt)
+            outcome = "answered"
         except (BotoCoreError, ClientError) as error:
             log.warning("Model call failed: %s", error)
             result["model_error"] = type(error).__name__
+            outcome = "model_error"
 
+    DIAGNOSES.labels(outcome=outcome).inc()
     return result
