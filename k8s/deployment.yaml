@@ -26,7 +26,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: agent
-          image: 921276052165.dkr.ecr.us-east-1.amazonaws.com/kube-medic:871f245fea429de6e9a6d776392e98e3c5d826e8
+          image: 921276052165.dkr.ecr.us-east-1.amazonaws.com/kube-medic:2e6391dfb980b5fb54d88477c07287a312b0fd9e
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
