@@ -26,7 +26,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: agent
-          image: 921276052165.dkr.ecr.us-east-1.amazonaws.com/kube-medic:2e6391dfb980b5fb54d88477c07287a312b0fd9e
+          image: 921276052165.dkr.ecr.us-east-1.amazonaws.com/kube-medic:b2d74752b368af9f78b29b6a120b752a46212733
           imagePullPolicy: IfNotPresent
           envFrom:
             - secretRef:
