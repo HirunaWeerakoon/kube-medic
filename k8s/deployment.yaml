@@ -32,6 +32,9 @@ spec:
             - secretRef:
                 name: jira
                 optional: true
+            - secretRef:
+                name: gemini
+                optional: true
           ports:
             - containerPort: 8000
           readinessProbe:

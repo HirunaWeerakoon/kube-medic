@@ -4,9 +4,6 @@ from urllib.error import URLError
 from fastapi.responses import FileResponse
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from functools import lru_cache
-
-
-from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Response, BackgroundTasks
 from kubernetes.client.exceptions import ApiException
 from pydantic import BaseModel, Field
@@ -77,9 +74,9 @@ def diagnose(api, body: Question) -> dict:
             with MODEL_SECONDS.time():
                 result["answer"] = llm.ask_model(prompt)
             outcome = "answered"
-        except (BotoCoreError, ClientError) as error:
+        except llm.ModelError as error:
             log.warning("Model call failed: %s", error)
-            result["model_error"] = type(error).__name__
+            result["model_error"] = str(error)[:200]
             outcome = "model_error"
 
     DIAGNOSES.labels(outcome=outcome).inc()
