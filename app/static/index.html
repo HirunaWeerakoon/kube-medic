@@ -24,6 +24,9 @@
   <h2>Diagnosis</h2>
   <pre id="answer">Nothing yet.</pre>
 
+  <button id="ticket" type="button" hidden>Create Jira ticket</button>
+  <p id="ticketResult"></p>
+
   <details>
     <summary>Evidence it looked at</summary>
     <pre id="evidence"></pre>
@@ -32,11 +35,35 @@
   <script>
     const el = (id) => document.getElementById(id);
 
+        let report = null;
+
+    el("ticket").addEventListener("click", async () => {
+      el("ticket").disabled = true;
+      const response = await fetch("/tickets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(report),
+      });
+      const data = await response.json();
+      if (response.ok) {
+        const link = document.createElement("a");
+        link.href = data.url;
+        link.target = "_blank";
+        link.textContent = data.url;
+        el("ticketResult").replaceChildren("Created: ", link);
+      } else {
+        el("ticketResult").textContent = data.detail;
+        el("ticket").disabled = false;
+      }
+    });
+
     el("form").addEventListener("submit", async (event) => {
       event.preventDefault();
       el("button").disabled = true;
       el("answer").textContent = "Investigating...";
       el("evidence").textContent = "";
+      el("ticket").hidden = true;
+      el("ticketResult").textContent = "";
 
       try {
         const response = await fetch("/ask", {
@@ -52,6 +79,12 @@
 
         el("answer").textContent = data.answer || "No AI answer: " + (data.model_error || "model is off");
         el("evidence").textContent = data.evidence;
+                report = {
+          summary: `[${el("namespace").value}] ${el("question").value}`.slice(0, 200),
+          details: ((data.answer ? data.answer + "\n\n" : "") + data.evidence).slice(0, 30000),
+        };
+        el("ticket").hidden = false;
+        el("ticket").disabled = false;
       } catch (error) {
         el("answer").textContent = "Something went wrong: " + error.message;
       } finally {

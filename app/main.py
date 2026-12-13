@@ -1,16 +1,17 @@
 import logging
 import pathlib
-
+from urllib.error import URLError
 from fastapi.responses import FileResponse
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from functools import lru_cache
+
 
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Response
 from kubernetes.client.exceptions import ApiException
 from pydantic import BaseModel, Field
 
-from app import cluster, llm, runbooks
+from app import cluster, jira, llm, runbooks
 
 # Kubernetes names: lowercase letters, digits, dashes and dots.
 NAME_PATTERN = r"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$"
@@ -87,3 +88,18 @@ def ask(body: Question, api=Depends(get_api)):
 
     DIAGNOSES.labels(outcome=outcome).inc()
     return result
+
+class Ticket(BaseModel):
+    summary: str = Field(min_length=3, max_length=200)
+    details: str = Field(min_length=1, max_length=30000)
+
+
+@app.post("/tickets")
+def create_ticket(body: Ticket):
+    if not jira.enabled():
+        raise HTTPException(503, "Jira is not configured")
+    try:
+        return {"url": jira.create_ticket(body.summary, body.details)}
+    except URLError as error:
+        log.warning("Jira call failed: %s", error)
+        raise HTTPException(502, "Could not create the Jira ticket") from error

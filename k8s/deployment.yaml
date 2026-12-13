@@ -28,6 +28,10 @@ spec:
         - name: agent
           image: 921276052165.dkr.ecr.us-east-1.amazonaws.com/kube-medic:2e6391dfb980b5fb54d88477c07287a312b0fd9e
           imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: jira
+                optional: true
           ports:
             - containerPort: 8000
           readinessProbe:
