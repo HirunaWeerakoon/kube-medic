@@ -1,4 +1,5 @@
 from kubernetes import client, config
+from app import redact
 
 LOG_LINES = 50
 
@@ -58,7 +59,7 @@ def pod_report(api, namespace: str, pod) -> str:
                 lines.append(f"Logs from {container.name} ({label}):\n{log.strip()}")
                 break
 
-    return "\n".join(lines)
+    return redact.mask("\n".join(lines))
 
 
 def collect_evidence(api, namespace: str, pod_name: str | None = None) -> str:
