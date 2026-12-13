@@ -15,3 +15,20 @@ prometheus:
     # Also pick up monitoring rules we write ourselves
     serviceMonitorSelectorNilUsesHelmValues: false
     ruleSelectorNilUsesHelmValues: false
+
+alertmanager:
+  config:
+    route:
+      receiver: "null"
+      routes:
+        - receiver: kube-medic
+          matchers: ['alertname="KubeMedicPodFailing"']
+          group_by: ["namespace", "pod"]
+          group_wait: 30s
+          repeat_interval: 12h # don't raise the same ticket again and again
+    receivers:
+      - name: "null"
+      - name: kube-medic
+        webhook_configs:
+          - url: http://kube-medic.kube-medic.svc/alerts
+            send_resolved: false
