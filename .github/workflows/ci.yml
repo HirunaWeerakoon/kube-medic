@@ -75,3 +75,32 @@ jobs:
           docker push "$IMAGE"
         env:
           IMAGE: ${{ steps.ecr.outputs.registry }}/kube-medic:${{ github.sha }}
+  deploy:
+    needs: push
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - run: |
+          # You delete the cluster at night, so skip if there isn't one
+          if ! error=$(aws eks describe-cluster --name kube-medic 2>&1 >/dev/null); then
+            if [[ "$error" == *ResourceNotFoundException* ]]; then
+              echo "::notice::No cluster, skipping deploy"
+              exit 0
+            fi
+            echo "$error"
+            exit 1
+          fi
+          aws eks update-kubeconfig --name kube-medic
+          sed -i -E "s/kube-medic:[0-9a-f]{40}/kube-medic:$GITHUB_SHA/" k8s/deployment.yaml
+          kubectl apply -f k8s/deployment.yaml
+          kubectl rollout status deployment/kube-medic -n kube-medic --timeout=120s
