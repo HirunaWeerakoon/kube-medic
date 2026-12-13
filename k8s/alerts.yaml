@@ -1,0 +1,15 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: kube-medic-alerts
+  namespace: kube-medic
+spec:
+  groups:
+    - name: kube-medic
+      rules:
+        - alert: KubeMedicPodFailing
+          expr: >
+            max by (namespace, pod) (max_over_time(
+              kube_pod_container_status_waiting_reason{namespace="demo",
+              reason=~"CrashLoopBackOff|ImagePullBackOff|ErrImagePull"}[5m])) == 1
+          for: 1m

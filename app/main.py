@@ -7,7 +7,7 @@ from functools import lru_cache
 
 
 from botocore.exceptions import BotoCoreError, ClientError
-from fastapi import Depends, FastAPI, HTTPException, Path, Query, Response
+from fastapi import Depends, FastAPI, HTTPException, Path, Query, Response, BackgroundTasks
 from kubernetes.client.exceptions import ApiException
 from pydantic import BaseModel, Field
 
@@ -63,13 +63,9 @@ class Question(BaseModel):
     pod: str | None = Field(default=None, max_length=253, pattern=NAME_PATTERN)
 
 
-@app.post("/ask")
-def ask(body: Question, api=Depends(get_api)):
-    try:
-        evidence_text = cluster.collect_evidence(api, body.namespace, body.pod)
-    except ApiException as error:
-        raise HTTPException(error.status or 502, f"Kubernetes API: {error.reason}") from error
-
+def diagnose(api, body: Question) -> dict:
+    """Used by both a person asking and an automatic alert."""
+    evidence_text = cluster.collect_evidence(api, body.namespace, body.pod)
     found = runbooks.search(f"{body.question}\n{evidence_text}")
     result = {"answer": None, "runbooks": [name for name, _ in found], "evidence": evidence_text}
 
@@ -89,6 +85,15 @@ def ask(body: Question, api=Depends(get_api)):
     DIAGNOSES.labels(outcome=outcome).inc()
     return result
 
+
+@app.post("/ask")
+def ask(body: Question, api=Depends(get_api)):
+    try:
+        return diagnose(api, body)
+    except ApiException as error:
+        raise HTTPException(error.status or 502, f"Kubernetes API: {error.reason}") from error
+
+
 class Ticket(BaseModel):
     summary: str = Field(min_length=3, max_length=200)
     details: str = Field(min_length=1, max_length=30000)
@@ -103,3 +108,39 @@ def create_ticket(body: Ticket):
     except URLError as error:
         log.warning("Jira call failed: %s", error)
         raise HTTPException(502, "Could not create the Jira ticket") from error
+
+
+class AlertLabels(BaseModel):
+    namespace: str = Field(max_length=63, pattern=NAME_PATTERN)
+    pod: str = Field(max_length=253, pattern=NAME_PATTERN)
+
+
+class Alert(BaseModel):
+    status: str
+    labels: AlertLabels
+
+
+class Alerts(BaseModel):
+    alerts: list[Alert] = Field(max_length=20)
+
+
+def file_ticket(api, namespace: str, pod: str) -> None:
+    question = Question(question=f"Why is pod {pod} failing?", namespace=namespace, pod=pod)
+    try:
+        result = diagnose(api, question)
+        details = "\n\n".join(part for part in (result["answer"], result["evidence"]) if part)
+        url = jira.create_ticket(f"[{namespace}] {pod} is failing"[:200], details[:30000])
+        log.warning("Created ticket %s", url)
+    except (ApiException, URLError) as error:
+        log.warning("Could not file a ticket for %s/%s: %s", namespace, pod, error)
+
+
+@app.post("/alerts", status_code=202)
+def receive_alerts(body: Alerts, background: BackgroundTasks, api=Depends(get_api)):
+    """Alertmanager calls this. Reply at once and do the slow work afterwards."""
+    if not jira.enabled():
+        raise HTTPException(503, "Jira is not configured")
+    firing = [alert for alert in body.alerts if alert.status == "firing"]
+    for alert in firing:
+        background.add_task(file_ticket, api, alert.labels.namespace, alert.labels.pod)
+    return {"accepted": len(firing)}
