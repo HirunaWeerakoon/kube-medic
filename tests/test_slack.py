@@ -1,4 +1,4 @@
-from app import slack
+from app import llm, main, slack
 
 
 def test_existing_channel_is_reused(monkeypatch):
@@ -18,3 +18,18 @@ def test_existing_channel_is_reused(monkeypatch):
 
     assert calls == ["conversations.create", "conversations.list",
                      "conversations.invite", "chat.postMessage"]
+
+
+def test_recovery_posts_a_report(monkeypatch):
+    posted = []
+    monkeypatch.setattr(slack, "read_incident",
+                        lambda namespace, pod: ("C1", "what was said"))
+    monkeypatch.setattr(slack, "post", lambda channel,
+                        message: posted.append(message))
+    monkeypatch.setattr(llm, "model_enabled", lambda: True)
+    monkeypatch.setattr(llm, "ask_model", lambda prompt: "the report")
+
+    main.close_incident("demo", "web")
+
+    assert len(posted) == 2
+    assert "the report" in posted[1]

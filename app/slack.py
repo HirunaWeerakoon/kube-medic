@@ -32,21 +32,34 @@ def call(method: str, **fields) -> dict:
     return data
 
 
+def channel_name(namespace: str, pod: str) -> str:
+    return f"inc-{namespace}-{pod}".replace(".", "-")[:80]
+
+
+def find_channel(name: str) -> str | None:
+    for channel in call("conversations.list", types="public_channel", limit=1000)["channels"]:
+        if channel["name"] == name:
+            return channel["id"]
+    return None
+
+
 def get_channel(name: str) -> str:
     """Create the incident channel, or find it if it already exists."""
     try:
         return call("conversations.create", name=name)["channel"]["id"]
     except SlackError as error:
-        if str(error) != "name_taken":
+        channel = find_channel(name) if str(error) == "name_taken" else None
+        if channel is None:
             raise
-    for channel in call("conversations.list", types="public_channel", limit=1000)["channels"]:
-        if channel["name"] == name:
-            return channel["id"]
-    raise SlackError("channel_not_found")
+        return channel
+
+
+def post(channel: str, message: str) -> None:
+    call("chat.postMessage", channel=channel, text=message[:3500])
 
 
 def open_incident(namespace: str, pod: str, owner: str | None, messages: list[str]) -> None:
-    channel = get_channel(f"inc-{namespace}-{pod}".replace(".", "-")[:80])
+    channel = get_channel(channel_name(namespace, pod))
     if owner:
         try:
             call("conversations.invite", channel=channel, users=owner)
@@ -54,4 +67,13 @@ def open_incident(namespace: str, pod: str, owner: str | None, messages: list[st
             if str(error) != "already_in_channel":
                 log.warning("Could not invite the owner: %s", error)
     for message in messages:
-        call("chat.postMessage", channel=channel, text=message[:3500])
+        post(channel, message)
+
+
+def read_incident(namespace: str, pod: str) -> tuple[str, str] | None:
+    """Return the incident channel and what has been said in it, oldest first."""
+    channel = find_channel(channel_name(namespace, pod))
+    if channel is None:
+        return None
+    messages = call("conversations.history", channel=channel, limit=30)["messages"]
+    return channel, "\n\n".join(m.get("text", "") for m in reversed(messages))[-12000:]

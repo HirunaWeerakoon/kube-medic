@@ -8,7 +8,7 @@ from fastapi import Depends, FastAPI, HTTPException, Path, Query, Response, Back
 from kubernetes.client.exceptions import ApiException
 from pydantic import BaseModel, Field
 
-from app import cluster, jira, llm, runbooks, slack
+from app import cluster, jira, llm, runbooks, slack, redact
 
 # Kubernetes names: lowercase letters, digits, dashes and dots.
 NAME_PATTERN = r"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$"
@@ -153,7 +153,30 @@ def receive_alerts(body: Alerts, background: BackgroundTasks, api=Depends(get_ap
     """Alertmanager calls this. Reply at once and do the slow work afterwards."""
     if not jira.enabled():
         raise HTTPException(503, "Jira is not configured")
-    firing = [alert for alert in body.alerts if alert.status == "firing"]
-    for alert in firing:
-        background.add_task(file_ticket, api, alert.labels.namespace, alert.labels.pod)
-    return {"accepted": len(firing)}
+    accepted = 0
+    for alert in body.alerts:
+        namespace, pod = alert.labels.namespace, alert.labels.pod
+        if alert.status == "firing":
+            background.add_task(file_ticket, api, namespace, pod)
+            accepted += 1
+        elif alert.status == "resolved" and slack.enabled():
+            background.add_task(close_incident, namespace, pod)
+            accepted += 1
+    return {"accepted": accepted}
+
+def close_incident(namespace: str, pod: str) -> None:
+    try:
+        incident = slack.read_incident(namespace, pod)
+        if incident is None:
+            return
+        channel, transcript = incident
+        slack.post(channel, f":white_check_mark: *{namespace}/{pod} has recovered.*")
+        if llm.model_enabled():
+            prompt = (
+                "The incident is over. Write a short final report: what happened, root cause, "
+                "how it was fixed (if the channel doesn't say, state that it isn't recorded), "
+                "and how to prevent it.\n\nIncident channel:\n" + redact.mask(transcript)
+            )
+            slack.post(channel, ":memo: *Final report*\n" + llm.ask_model(prompt))
+    except (slack.SlackError, llm.ModelError) as error:
+        log.warning("Could not close the incident for %s/%s: %s", namespace, pod, error)
