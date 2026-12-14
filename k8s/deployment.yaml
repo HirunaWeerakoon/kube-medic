@@ -35,6 +35,9 @@ spec:
             - secretRef:
                 name: gemini
                 optional: true
+            - secretRef:
+                name: slack
+                optional: true
           ports:
             - containerPort: 8000
           readinessProbe:
