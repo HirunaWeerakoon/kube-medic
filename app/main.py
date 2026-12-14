@@ -53,6 +53,13 @@ def evidence(
     except ApiException as error:
         raise HTTPException(error.status or 502, f"Kubernetes API: {error.reason}") from error
 
+@app.get("/pods")
+def pods(namespace: str = Query(default="demo", max_length=63, pattern=NAME_PATTERN), api=Depends(get_api)):
+    try:
+        return {"pods": cluster.list_pods(api, namespace)}
+    except ApiException as error:
+        raise HTTPException(error.status or 502, f"Kubernetes API: {error.reason}") from error
+
 
 class Question(BaseModel):
     question: str = Field(min_length=3, max_length=500)

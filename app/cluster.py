@@ -75,3 +75,23 @@ def pod_owner(api, namespace: str, pod_name: str) -> str | None:
     """The Slack member ID of whoever is responsible for this pod."""
     pod = api.read_namespaced_pod(pod_name, namespace)
     return (pod.metadata.annotations or {}).get("kube-medic/owner")
+
+def pod_summary(pod) -> dict:
+    """The few facts a pod card needs."""
+    statuses = pod.status.container_statuses or []
+    status = pod.status.phase
+    # "Running" can hide a crashing container, so prefer the container's reason
+    for s in statuses:
+        problem = s.state.waiting or s.state.terminated
+        if problem and problem.reason:
+            status = problem.reason
+    return {
+        "name": pod.metadata.name,
+        "status": status,
+        "restarts": sum(s.restart_count for s in statuses),
+        "healthy": not is_unhealthy(pod),
+    }
+
+
+def list_pods(api, namespace: str) -> list[dict]:
+    return [pod_summary(pod) for pod in api.list_namespaced_pod(namespace).items]

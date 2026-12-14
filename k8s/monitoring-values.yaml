@@ -31,4 +31,4 @@ alertmanager:
       - name: kube-medic
         webhook_configs:
           - url: http://kube-medic.kube-medic.svc/alerts
-            send_resolved: ture
+            send_resolved: true
