@@ -8,7 +8,7 @@ from fastapi import Depends, FastAPI, HTTPException, Path, Query, Response, Back
 from kubernetes.client.exceptions import ApiException
 from pydantic import BaseModel, Field
 
-from app import cluster, jira, llm, runbooks
+from app import cluster, jira, llm, runbooks, slack
 
 # Kubernetes names: lowercase letters, digits, dashes and dots.
 NAME_PATTERN = r"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$"
@@ -130,6 +130,22 @@ def file_ticket(api, namespace: str, pod: str) -> None:
         log.warning("Created ticket %s", url)
     except (ApiException, URLError) as error:
         log.warning("Could not file a ticket for %s/%s: %s", namespace, pod, error)
+        return
+
+    if slack.enabled():
+        open_slack_incident(api, question, result, url)
+
+
+def open_slack_incident(api, question: Question, result: dict, ticket_url: str) -> None:
+    namespace, pod = question.namespace, question.pod
+    diagnosis = result["answer"] or "No AI diagnosis. See the ticket for the evidence."
+    messages = [f":rotating_light: *{namespace}/{pod} is failing*\nTicket: {ticket_url}\n\n{diagnosis}"]
+    for name, text in runbooks.search(f"{question.question}\n{result['evidence']}")[:1]:
+        messages.append(f":books: *Runbook: {name}*\n{text}")
+    try:
+        slack.open_incident(namespace, pod, cluster.pod_owner(api, namespace, pod), messages)
+    except (ApiException, slack.SlackError) as error:
+        log.warning("Could not open a Slack incident for %s/%s: %s", namespace, pod, error)
 
 
 @app.post("/alerts", status_code=202)

@@ -70,3 +70,8 @@ def collect_evidence(api, namespace: str, pod_name: str | None = None) -> str:
     if not unhealthy:
         return f"No unhealthy pods in namespace {namespace}."
     return "\n\n".join(pod_report(api, namespace, p) for p in unhealthy[:5])
+
+def pod_owner(api, namespace: str, pod_name: str) -> str | None:
+    """The Slack member ID of whoever is responsible for this pod."""
+    pod = api.read_namespaced_pod(pod_name, namespace)
+    return (pod.metadata.annotations or {}).get("kube-medic/owner")
