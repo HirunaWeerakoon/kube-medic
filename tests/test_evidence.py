@@ -53,3 +53,13 @@ def test_endpoint_rejects_bad_pod_name():
         main.app.dependency_overrides.clear()
 
     assert response.status_code == 422
+
+def test_pods_lists_status_and_restarts():
+    main.app.dependency_overrides[main.get_api] = FakeApi
+    try:
+        response = TestClient(main.app).get("/pods?namespace=demo")
+    finally:
+        main.app.dependency_overrides.clear()
+    assert response.json()["pods"] == [
+        {"name": "crash-on-start", "status": "CrashLoopBackOff", "restarts": 3, "healthy": False}
+    ]

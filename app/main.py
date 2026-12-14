@@ -8,7 +8,7 @@ from fastapi import Depends, FastAPI, HTTPException, Path, Query, Response, Back
 from kubernetes.client.exceptions import ApiException
 from pydantic import BaseModel, Field
 
-from app import cluster, jira, llm, runbooks, slack, redact
+from app import cluster, jira, llm, report, runbooks, slack, redact
 
 # Kubernetes names: lowercase letters, digits, dashes and dots.
 NAME_PATTERN = r"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$"
@@ -53,6 +53,28 @@ def evidence(
     except ApiException as error:
         raise HTTPException(error.status or 502, f"Kubernetes API: {error.reason}") from error
 
+@app.get("/pods")
+def pods(namespace: str = Query(default="demo", max_length=63, pattern=NAME_PATTERN), api=Depends(get_api)):
+    try:
+        return {"pods": cluster.list_pods(api, namespace)}
+    except ApiException as error:
+        raise HTTPException(error.status or 502, f"Kubernetes API: {error.reason}") from error
+
+@app.get("/incidents/{namespace}/{pod}")
+def incident(
+    namespace: str = Path(max_length=63, pattern=NAME_PATTERN),
+    pod: str = Path(max_length=253, pattern=NAME_PATTERN),
+):
+    """A link to the pod's Slack channel, if an alert has opened one."""
+    if not slack.enabled():
+        return {"url": None}
+    try:
+        channel = slack.find_channel(slack.channel_name(namespace, pod))
+    except slack.SlackError as error:
+        log.warning("Slack lookup failed: %s", error)
+        raise HTTPException(502, "Could not ask Slack") from error
+    return {"url": f"https://slack.com/app_redirect?channel={channel}" if channel else None}
+
 
 class Question(BaseModel):
     question: str = Field(min_length=3, max_length=500)
@@ -64,15 +86,16 @@ def diagnose(api, body: Question) -> dict:
     """Used by both a person asking and an automatic alert."""
     evidence_text = cluster.collect_evidence(api, body.namespace, body.pod)
     found = runbooks.search(f"{body.question}\n{evidence_text}")
-    result = {"answer": None, "runbooks": [name for name, _ in found], "evidence": evidence_text}
+    result = {"answer": None, "report": None, "runbooks": [name for name, _ in found], "evidence": evidence_text}
 
     outcome = "model_off"
     if llm.model_enabled():
         notes = "\n\n".join(text for _, text in found) or "No matching runbook."
-        prompt = f"Question: {body.question}\n\nRunbooks:\n{notes}\n\nEvidence:\n{evidence_text}"
+        prompt = f"{report.FORMAT}\n\nQuestion: {body.question}\n\nRunbooks:\n{notes}\n\nEvidence:\n{evidence_text}"
         try:
             with MODEL_SECONDS.time():
                 result["answer"] = llm.ask_model(prompt)
+            result["report"] = report.parse(result["answer"])
             outcome = "answered"
         except llm.ModelError as error:
             log.warning("Model call failed: %s", error)
