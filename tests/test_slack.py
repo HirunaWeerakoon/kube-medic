@@ -1,4 +1,5 @@
 from app import llm, main, slack
+from fastapi.testclient import TestClient
 
 
 def test_existing_channel_is_reused(monkeypatch):
@@ -33,3 +34,13 @@ def test_recovery_posts_a_report(monkeypatch):
 
     assert len(posted) == 2
     assert "the report" in posted[1]
+
+def test_incident_link_points_at_the_channel(monkeypatch):
+    monkeypatch.setenv("SLACK_BOT_TOKEN", "test")
+    monkeypatch.setattr(slack, "find_channel",
+                        lambda name: "C123" if name == "inc-demo-crash-on-start" else None)
+    client = TestClient(main.app)
+
+    assert client.get("/incidents/demo/crash-on-start").json() == {
+        "url": "https://slack.com/app_redirect?channel=C123"}
+    assert client.get("/incidents/demo/web").json() == {"url": None}
