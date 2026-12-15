@@ -8,7 +8,7 @@ from fastapi import Depends, FastAPI, HTTPException, Path, Query, Response, Back
 from kubernetes.client.exceptions import ApiException
 from pydantic import BaseModel, Field
 
-from app import cluster, jira, llm, report, runbooks, slack, redact
+from app import cluster, jira, llm, report, runbooks, slack, redact, monitoring
 
 # Kubernetes names: lowercase letters, digits, dashes and dots.
 NAME_PATTERN = r"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$"
@@ -36,6 +36,10 @@ def home():
 def get_api():
     return cluster.make_api()
 
+@lru_cache
+def get_apps_api():
+    return cluster.make_apps_api()
+
 
 @app.get("/healthz")
 def healthz():
@@ -59,6 +63,36 @@ def pods(namespace: str = Query(default="demo", max_length=63, pattern=NAME_PATT
         return {"pods": cluster.list_pods(api, namespace)}
     except ApiException as error:
         raise HTTPException(error.status or 502, f"Kubernetes API: {error.reason}") from error
+
+@app.get("/deployments")
+def deployments(
+    namespace: str = Query(default="demo", max_length=63, pattern=NAME_PATTERN),
+    apps=Depends(get_apps_api),
+):
+    try:
+        return {"deployments": cluster.list_deployments(apps, namespace)}
+    except ApiException as error:
+        raise HTTPException(error.status or 502, f"Kubernetes API: {error.reason}") from error
+
+
+@app.get("/alerts")
+def list_alerts(namespace: str = Query(default="demo", max_length=63, pattern=NAME_PATTERN)):
+    try:
+        return {"alerts": monitoring.firing_alerts(namespace)}
+    except (OSError, ValueError) as error:
+        log.warning("Alertmanager call failed: %s", error)
+        raise HTTPException(502, "Could not reach Alertmanager") from error
+
+@app.get("/trends")
+def get_trends(
+    namespace: str = Query(default="demo", max_length=63, pattern=NAME_PATTERN),
+    hours: int = Query(default=1, ge=1, le=24),
+):
+    try:
+        return monitoring.trends(namespace, hours)
+    except (OSError, ValueError, KeyError) as error:
+        log.warning("Prometheus call failed: %s", error)
+        raise HTTPException(502, "Could not reach Prometheus") from error
 
 @app.get("/incidents/{namespace}/{pod}")
 def incident(
@@ -128,6 +162,16 @@ def create_ticket(body: Ticket):
     except URLError as error:
         log.warning("Jira call failed: %s", error)
         raise HTTPException(502, "Could not create the Jira ticket") from error
+
+@app.get("/tickets")
+def list_tickets():
+    if not jira.enabled():
+        raise HTTPException(503, "Jira is not configured")
+    try:
+        return {"tickets": jira.recent_tickets()}
+    except (OSError, ValueError, KeyError) as error:
+        log.warning("Jira call failed: %s", error)
+        raise HTTPException(502, "Could not read Jira tickets") from error
 
 
 class AlertLabels(BaseModel):

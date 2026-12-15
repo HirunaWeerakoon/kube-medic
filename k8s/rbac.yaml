@@ -18,6 +18,9 @@ rules:
   - apiGroups: [""]
     resources: ["pods", "pods/log", "events"]
     verbs: ["get", "list"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -42,7 +45,7 @@ alertmanager:
           matchers: ['alertname="KubeMedicPodFailing"']
           group_by: ["namespace", "pod"]
           group_wait: 30s
-          repeat_interval: 12h   # don't raise the same ticket again and again
+          repeat_interval: 12h # don't raise the same ticket again and again
     receivers:
       - name: "null"
       - name: kube-medic

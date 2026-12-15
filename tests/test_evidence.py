@@ -63,3 +63,18 @@ def test_pods_lists_status_and_restarts():
     assert response.json()["pods"] == [
         {"name": "crash-on-start", "status": "CrashLoopBackOff", "restarts": 3, "healthy": False}
     ]
+
+def test_deployments_show_ready_and_desired():
+    template = Obj(spec=Obj(containers=[Obj(image="shop/web:1")]))
+    web = Obj(metadata=Obj(name="web"), spec=Obj(replicas=3, template=template), status=Obj(ready_replicas=None))
+
+    class FakeApps:
+        def list_namespaced_deployment(self, namespace):
+            return Obj(items=[web])
+
+    main.app.dependency_overrides[main.get_apps_api] = FakeApps
+    try:
+        response = TestClient(main.app).get("/deployments?namespace=demo")
+    finally:
+        main.app.dependency_overrides.clear()
+    assert response.json()["deployments"] == [{"name": "web", "ready": 0, "desired": 3, "image": "shop/web:1"}]

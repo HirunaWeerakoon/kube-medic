@@ -95,3 +95,22 @@ def pod_summary(pod) -> dict:
 
 def list_pods(api, namespace: str) -> list[dict]:
     return [pod_summary(pod) for pod in api.list_namespaced_pod(namespace).items]
+
+
+def make_apps_api() -> client.AppsV1Api:
+    """Deployments live in the 'apps' API, but use the same login as make_api()."""
+    make_api()
+    return client.AppsV1Api()
+
+
+def deployment_summary(deployment) -> dict:
+    return {
+        "name": deployment.metadata.name,
+        "ready": deployment.status.ready_replicas or 0,
+        "desired": deployment.spec.replicas or 0,
+        "image": deployment.spec.template.spec.containers[0].image,
+    }
+
+
+def list_deployments(apps, namespace: str) -> list[dict]:
+    return [deployment_summary(d) for d in apps.list_namespaced_deployment(namespace).items]
