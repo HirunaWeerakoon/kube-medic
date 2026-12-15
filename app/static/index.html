@@ -6,386 +6,741 @@
   <title>kube-medic</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
   <style>
     :root {
-      --bg: #f2f6fe; --hero: #326ce5; --panel: #ffffff; --ink: #0a1f52;
-      --muted: #4a5878; --line: #dbe4f8; --bad: #b3261e; --ok: #1a7f4e;
+      --bg: #eef3fc; --panel: #ffffff; --ink: #0a1f52; --muted: #4a5878; --line: #d6e0f5;
+      --brand: #326ce5; --side: #0a1f52;
+      --bad: #b3261e; --bad-bg: #fde8e6; --warn: #8a5300; --warn-bg: #fff1d6; --ok: #1a7f4e; --ok-bg: #dcf5e8;
+      --grid: rgba(50, 108, 229, .07); --shadow: 0 10px 30px rgba(10, 31, 82, .10);
+      --head: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+      --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
     }
     :root[data-theme="dark"] {
-      --bg: #081433; --hero: #1d4bb0; --panel: #112452; --ink: #eef3ff;
-      --muted: #a9bbe4; --line: #2b4380; --bad: #ff8a80; --ok: #6fdca4;
+      --bg: #071230; --panel: #0f2252; --ink: #eef3ff; --muted: #a9bbe4; --line: #28407a;
+      --side: #050d24;
+      --bad: #ff8a80; --bad-bg: #4a1a1f; --warn: #ffcc66; --warn-bg: #4a3a12; --ok: #6fdca4; --ok-bg: #124230;
+      --grid: rgba(120, 160, 255, .06); --shadow: 0 10px 30px rgba(0, 0, 0, .35);
     }
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 "Open Sans", system-ui, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 var(--body); }
+    h1, h2, h3 { font-family: var(--head); margin: 0; }
     button, input { font: inherit; }
     button { cursor: pointer; }
-    button:disabled { cursor: wait; opacity: .6; }
     [hidden] { display: none !important; }
+    :focus-visible { outline: 3px solid #8ab4ff; outline-offset: 2px; }
 
-    header { background: var(--hero); color: #fff; padding: 20px 24px 96px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
-    .top { align-self: stretch; display: flex; justify-content: flex-end; }
-    #theme { min-height: 44px; background: transparent; color: #fff; border: 1px solid #fff; border-radius: 999px; padding: 6px 18px; }
-    h1 { margin: 0; font-size: clamp(40px, 7vw, 60px); font-weight: 400; line-height: 1.2; }
-    header p { margin: 0; font-size: 19px; text-align: center; }
-    header svg { width: 100%; height: 50px; }
-    .trace { stroke-dasharray: 1600; stroke-dashoffset: 1600; animation: draw 4s linear infinite; }
-    @keyframes draw { to { stroke-dashoffset: -1600; } }
+    .app { display: grid; grid-template-columns: 250px 1fr; min-height: 100vh; }
 
-    form { width: 100%; max-width: 820px; display: flex; flex-wrap: wrap; gap: 8px; background: #fff; border-radius: 28px; padding: 8px; }
-    form input { border: 0; border-radius: 999px; padding: 10px 18px; color: #0a1f52; background: #fff; min-width: 0; }
-    #question { flex: 1 1 260px; font-size: 17px; }
-    #namespace { flex: 0 1 130px; border-left: 1px solid #dbe4f8; border-radius: 0; }
-    #diagnose { background: #0a1f52; color: #fff; border: 0; border-radius: 999px; padding: 12px 28px; font-weight: 700; flex-grow: 0; }
+    /* ---- Sidebar ---- */
+    .side { background: var(--side); color: #fff; padding: 22px 16px; display: flex; flex-direction: column; gap: 26px; position: sticky; top: 0; height: 100vh; }
+    .brand { display: flex; align-items: center; gap: 12px; font: 800 21px var(--head); padding: 0 8px; }
+    nav { display: flex; flex-direction: column; gap: 6px; }
+    .nav { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; background: transparent; color: #c9d7f5; border: 0; border-radius: 12px; padding: 0 14px; font-weight: 600; text-align: left; }
+    .nav:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+    .nav[aria-current="page"] { background: var(--brand); color: #fff; }
+    .nav svg, #sync svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+    .side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 10px; padding: 0 8px; font-size: 13px; color: #9fb3dd; }
+    #theme { min-height: 44px; background: transparent; color: #fff; border: 1px solid #4a63a0; border-radius: 999px; padding: 6px 16px; }
 
-    .wrap { max-width: 1150px; margin: -56px auto 0; padding: 0 24px 32px; display: flex; flex-direction: column; gap: 20px; }
-    .panel { background: var(--panel); border-radius: 20px; box-shadow: 0 14px 34px rgba(5, 20, 60, .16); padding: 24px; }
-    .counters { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; padding: 16px; }
-    .counters strong { display: block; font-size: 32px; font-weight: 800; }
-    .counters span, .muted { color: var(--muted); }
-    #failing { color: var(--bad); }
+    /* ---- Top bar ---- */
+    .topbar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 28px; background: var(--panel); border-bottom: 1px solid var(--line); box-shadow: 0 4px 16px rgba(10, 31, 82, .06); }
+    .topbar h1 { font-size: 22px; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .ns { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; font-weight: 600; }
+    .ns input { width: 130px; min-height: 40px; border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; background: var(--bg); color: var(--ink); }
+    .pill { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 999px; background: var(--ok-bg); color: var(--ok); font-weight: 600; font-size: 13px; }
+    .pill .dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; animation: ping 1.8s ease-out infinite; }
+    .pill.paused { background: var(--warn-bg); color: var(--warn); }
+    .pill.paused .dot, .pill.offline .dot { animation: none; }
+    .pill.offline { background: var(--bad-bg); color: var(--bad); }
+    .btn { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; border-radius: 999px; padding: 0 18px; font-weight: 600; border: 2px solid var(--brand); background: transparent; color: var(--ink); text-decoration: none; }
+    .btn.solid { background: var(--brand); color: #fff; }
+    .btn:disabled { opacity: .6; cursor: wait; }
+    #sync svg { width: 18px; height: 18px; }
+    #sync.spin svg { animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
 
-    #pods { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
-    .pod { display: flex; align-items: center; gap: 14px; text-align: left; background: var(--panel); color: var(--ink); border: 2px solid var(--line); border-radius: 18px; padding: 18px; transition: transform .2s, box-shadow .2s; }
-    .pod:hover { transform: translateY(-5px); box-shadow: 0 18px 34px rgba(20, 55, 130, .25); }
-    .pod[aria-pressed="true"] { background: #0a1f52; color: #fff; border-color: #326ce5; }
-    .pod strong { display: block; font-size: 17px; overflow-wrap: anywhere; }
-    .dot { flex: none; width: 14px; height: 14px; border-radius: 50%; background: #2ea46a; }
-    .pod.sick .dot { background: #ff6b5e; animation: ping 1.8s ease-out infinite; }
-    @keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(196, 40, 28, .55); } 100% { box-shadow: 0 0 0 14px rgba(196, 40, 28, 0); } }
+    /* ---- Content ---- */
+    main { padding: 26px 28px 40px; background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 32px 32px; min-height: calc(100vh - 70px); }
+    .view { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+    .intro { margin: 0; color: var(--muted); }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); padding: 22px; }
+    .panel h2 { font-size: 17px; margin-bottom: 4px; }
+    .panel .sub { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+    h3 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
 
-    .columns { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
-    main { flex: 999 1 600px; min-width: 0; }
-    aside { flex: 1 1 250px; }
-    h2 { margin: 0 0 12px; font-size: 24px; font-weight: 600; line-height: 1.35; }
-    h3 { margin: 0 0 6px; font-size: 14px; color: var(--muted); }
+    .banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; border-radius: 16px; padding: 16px 20px; font-weight: 600; }
+    .banner.bad { background: var(--bad-bg); color: var(--bad); }
+    .banner.ok { background: var(--ok-bg); color: var(--ok); }
+    .banner .btn { color: inherit; border-color: currentColor; }
 
-    #steps { list-style: none; padding: 0; margin: 0; }
-    #steps li { display: flex; align-items: center; gap: 12px; color: var(--muted); padding: 4px 0; }
-    #steps li::before { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #326ce5; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }
+    .stat strong { display: block; font: 800 34px/1.2 var(--head); }
+    .stat span { color: var(--muted); font-size: 13px; font-weight: 500; }
+    .stat.bad strong { color: var(--bad); }
+    .stat.ok strong { color: var(--ok); }
+    .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+
+    .donut-wrap { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
+    .donut { width: 150px; height: 150px; flex: none; }
+    .donut text { fill: var(--ink); font: 800 9px var(--head); }
+    .legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+    .legend li::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; background: var(--c); }
+    .bars { display: grid; gap: 10px; }
+    .bar-row { display: grid; grid-template-columns: minmax(0, 110px) 1fr 44px; align-items: center; gap: 10px; font-size: 13px; }
+    .bar-row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .track { height: 10px; border-radius: 999px; background: var(--line); overflow: hidden; }
+    .fill { height: 100%; border-radius: 999px; background: var(--brand); }
+    .fill.bad { background: var(--bad); }
+    .bar-row .num { text-align: right; font-family: var(--mono); }
+    .spark { width: 100%; height: 110px; }
+    .empty { color: var(--muted); margin: 0; }
+
+    /* ---- Pods list ---- */
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--panel); }
+    .seg button { min-height: 40px; padding: 0 18px; border: 0; background: transparent; color: var(--ink); font-weight: 600; }
+    .seg button[aria-pressed="true"] { background: var(--brand); color: #fff; }
+    #pods { display: flex; flex-direction: column; gap: 10px; }
+    .row { display: grid; grid-template-columns: 130px minmax(0, 1fr) auto auto; align-items: center; gap: 16px; width: 100%; text-align: left; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-left: 5px solid var(--ok); border-radius: 14px; padding: 14px 18px; transition: transform .15s, box-shadow .15s; }
+    .row.sick { border-left-color: var(--bad); }
+    .row:hover { transform: translateX(4px); box-shadow: var(--shadow); }
+    .row strong { display: block; overflow-wrap: anywhere; font-family: var(--head); }
+    .row small { color: var(--muted); }
+    .chip { display: inline-block; border-radius: 8px; padding: 3px 10px; font: 700 11px/1.5 var(--body); letter-spacing: .05em; white-space: nowrap; }
+    .chip.bad { background: var(--bad-bg); color: var(--bad); }
+    .chip.warn { background: var(--warn-bg); color: var(--warn); }
+    .chip.ok { background: var(--ok-bg); color: var(--ok); }
+    .badge { font: 600 12px var(--mono); color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 2px 8px; white-space: nowrap; }
+    .go { color: var(--brand); font-weight: 700; white-space: nowrap; }
+
+    /* ---- Diagnose ---- */
+    .ask { display: flex; flex-wrap: wrap; gap: 10px; }
+    .ask input { flex: 1 1 280px; min-height: 48px; border: 2px solid var(--line); border-radius: 999px; padding: 0 20px; font-size: 16px; background: var(--bg); color: var(--ink); }
+    .ask .btn { min-height: 48px; padding: 0 28px; }
+    .picked { display: flex; align-items: center; gap: 10px; margin-top: 10px; color: var(--muted); font-size: 13px; }
+    .picked button { background: transparent; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); padding: 2px 12px; }
+
+    #steps { list-style: none; padding: 0; margin: 0 0 16px; display: grid; gap: 4px; }
+    #steps li { display: flex; align-items: center; gap: 12px; color: var(--muted); }
+    #steps li::before { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--brand); }
     #steps li.now { color: var(--ink); font-weight: 700; }
     #steps li.now::before { animation: ping 1.2s ease-out infinite; }
     #steps li.done { color: var(--ink); }
-    #steps li.done::before { background: #326ce5; }
+    #steps li.done::before { background: var(--brand); }
+    .sk { border-radius: 10px; background: linear-gradient(90deg, var(--line) 25%, var(--bg) 50%, var(--line) 75%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+    @keyframes shimmer { to { background-position: -200% 0; } }
 
-    .report { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 18px; }
-    .report section { border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
-    .report section:first-child { grid-column: 1 / -1; background: #326ce5; border-color: #326ce5; color: #fff; }
-    .report section:first-child h3 { color: #fff; }
-    .report section:first-child p { font-size: 19px; font-weight: 600; }
-    .report p, #answer { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-    #answer { margin-bottom: 18px; }
+    .case { border-top: 4px solid var(--brand); display: flex; flex-direction: column; gap: 22px; animation: rise .4s ease-out; }
+    @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+    .case-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    .case-head h2 { font-size: 24px; margin: 0; }
+    .headline { margin: 0 0 6px; font: 700 22px/1.4 var(--head); }
+    .rest { margin: 0; color: var(--muted); }
+    .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+    .two section { border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+    .two ol, .two ul { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
+    #plain { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-    #evidence { background: #0a1f52; color: #cfe0ff; border-radius: 14px; padding: 14px; font: 13px/1.8 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; overflow: auto; }
-    #evidence span { display: block; padding: 0 8px; min-height: 1em; }
-    #evidence span.hit { background: #ffd9d5; color: #7a120b; border-radius: 6px; font-weight: 700; }
+    .terminal { border-radius: 14px; overflow: hidden; background: #08142f; border: 1px solid #28407a; }
+    .tbar { display: flex; align-items: center; gap: 7px; padding: 10px 14px; background: #112452; color: #a9bbe4; font: 12px var(--mono); }
+    .tbar i { width: 11px; height: 11px; border-radius: 50%; background: #ff6b5e; }
+    .tbar i:nth-child(2) { background: #ffbd44; }
+    .tbar i:nth-child(3) { background: #3fd07c; }
+    .tbar span { margin-left: 8px; }
+    #evidence { max-height: 380px; overflow: auto; padding: 8px 0; font: 13px/1.8 var(--mono); color: #cfe0ff; }
+    .ln { display: grid; grid-template-columns: 44px 1fr; border-left: 3px solid transparent; }
+    .ln .no { text-align: right; padding-right: 12px; color: #6f86bd; user-select: none; }
+    .ln .tx { white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 14px; }
+    .ln.hit { background: rgba(255, 107, 94, .16); border-left-color: #ff6b5e; color: #ffd9d5; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 
-    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 18px; }
-    .primary, .secondary { border-radius: 999px; padding: 12px 22px; font-weight: 700; text-decoration: none; border: 2px solid #326ce5; }
-    .primary { background: #326ce5; color: #fff; }
-    .secondary { background: transparent; color: var(--ink); }
-    .actions a:not(.secondary) { color: var(--ink); }
+    /* ---- History ---- */
+    #history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+    #history .row { grid-template-columns: 130px minmax(0, 1fr) auto auto; border-left-color: var(--brand); }
 
-    #history { list-style: none; margin: 0; padding: 0; }
-    #history button { width: 100%; text-align: left; background: transparent; color: var(--ink); border: 0; border-top: 1px solid var(--line); padding: 10px 0; }
-
-    @media (prefers-reduced-motion: reduce) {
-      .trace, .pod.sick .dot, #steps li.now::before { animation: none; }
-      .trace { stroke-dashoffset: 0; }
-      .pod { transition: none; }
+    @media (max-width: 860px) {
+      .app { grid-template-columns: 1fr; }
+      .side { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 12px 14px; gap: 10px; }
+      nav { flex-direction: row; flex-wrap: wrap; }
+      .nav { width: auto; }
+      .side-foot { margin: 0 0 0 auto; }
+      .side-foot small { display: none; }
+      .topbar { padding: 12px 16px; position: static; }
+      main { padding: 18px 14px 32px; }
+      .row, #history .row { grid-template-columns: 1fr auto; }
+      .row .chip { grid-column: 1; justify-self: start; }
+      .row .go { display: none; }
     }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+    @keyframes ping { 0% { box-shadow: 0 0 0 0 currentColor; } 100% { box-shadow: 0 0 0 10px transparent; } }
   </style>
 </head>
 <body>
-  <header>
-    <div class="top"><button id="theme" type="button">Dark mode</button></div>
-    <h1>kube-medic</h1>
-    <p>Your cluster has a pulse. Find out why it skipped.</p>
-    <svg viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true">
-      <path class="trace" d="M0 30h420l20-14 22 36 26-50 24 42 18-14h170l20-10 22 30 26-44 24 36 18-12h370" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"></path>
-    </svg>
-    <form id="form">
-      <input id="question" aria-label="Question" value="Why are my pods failing?" required minlength="3" maxlength="500">
-      <input id="namespace" aria-label="Namespace" value="demo" required maxlength="63">
-      <button id="diagnose">Diagnose</button>
-    </form>
-  </header>
-
-  <div class="wrap">
-    <div class="panel counters">
-      <div><strong id="total">–</strong><span>Pods watched</span></div>
-      <div><strong id="failing">–</strong><span>Failing</span></div>
-      <div><strong id="restarts">–</strong><span>Total restarts</span></div>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <svg width="34" height="38" viewBox="0 0 42 46" aria-hidden="true"><path d="M21 1l19 11v22L21 45 2 34V12z" fill="#fff"></path><path d="M8 23h7l4-9 5 18 3-9h7" fill="none" stroke="#326ce5" stroke-width="3" stroke-linejoin="round"></path></svg>
+      kube-medic
     </div>
-    <div class="muted" id="podsNote">Loading pods…</div>
-    <div id="pods"></div>
+    <nav aria-label="Sections">
+      <button class="nav" data-view="overview" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Overview</button>
+      <button class="nav" data-view="pods" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Pods</button>
+      <button class="nav" data-view="diagnose" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Diagnose</button>
+      <button class="nav" data-view="history" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>History</button>
+    </nav>
+    <div class="side-foot">
+      <button id="theme" type="button">Dark mode</button>
+      <small>Read-only access to your cluster</small>
+    </div>
+  </aside>
 
-    <div class="columns">
-      <main class="panel" aria-live="polite">
-        <p id="idle" class="muted">Pick a pod above, or type a question and press Diagnose.</p>
+  <div>
+    <header class="topbar">
+      <h1 id="viewTitle">Overview</h1>
+      <div class="controls">
+        <label class="ns">Namespace <input id="namespace" value="demo" required maxlength="63"></label>
+        <span class="pill" id="live" role="status"><span class="dot"></span><span id="liveText">Live</span></span>
+        <button class="btn" id="pause" type="button">Pause</button>
+        <button class="btn solid" id="sync" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>Sync now</button>
+      </div>
+    </header>
 
-        <div id="scan" hidden>
+    <main>
+      <!-- ===== Overview ===== -->
+      <section class="view" id="view-overview" aria-labelledby="viewTitle">
+        <p class="intro">The health of everything in this namespace, updated automatically.</p>
+        <div id="banner" class="banner" hidden>
+          <span id="bannerText"></span>
+          <button class="btn" id="bannerAction" type="button">Diagnose all failing pods</button>
+        </div>
+        <div class="stats">
+          <div class="panel stat"><strong id="sTotal">–</strong><span>Pods watched</span></div>
+          <div class="panel stat ok"><strong id="sHealthy">–</strong><span>Healthy</span></div>
+          <div class="panel stat bad"><strong id="sFailing">–</strong><span>Failing</span></div>
+          <div class="panel stat"><strong id="sRestarts">–</strong><span>Total restarts</span></div>
+        </div>
+        <div class="charts">
+          <div class="panel">
+            <h2>Pod health</h2><p class="sub">Healthy versus failing</p>
+            <div class="donut-wrap" id="donut"></div>
+          </div>
+          <div class="panel">
+            <h2>Restarts per pod</h2><p class="sub">The busiest crash loops first</p>
+            <div class="bars" id="bars"></div>
+          </div>
+          <div class="panel">
+            <h2>Failing pods over time</h2><p class="sub">Since you opened this page</p>
+            <div id="spark"></div>
+          </div>
+          <div class="panel">
+            <h2>Agent activity</h2><p class="sub">Since the app last started</p>
+            <div class="bars" id="agent"><p class="empty">Loading…</p></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== Pods ===== -->
+      <section class="view" id="view-pods" hidden>
+        <div class="toolbar">
+          <p class="intro" id="podsNote">Loading pods…</p>
+          <div class="seg" role="group" aria-label="Filter">
+            <button type="button" data-filter="all" aria-pressed="true">All</button>
+            <button type="button" data-filter="failing" aria-pressed="false">Failing</button>
+          </div>
+        </div>
+        <div id="pods"></div>
+      </section>
+
+      <!-- ===== Diagnose ===== -->
+      <section class="view" id="view-diagnose" hidden>
+        <form class="panel" id="form">
+          <h2>Ask kube-medic</h2>
+          <p class="sub">It reads status, events and logs, then asks the AI for the cause and a fix.</p>
+          <div class="ask">
+            <input id="question" aria-label="Question" value="Why are my pods failing?" required minlength="3" maxlength="500">
+            <button class="btn solid" id="diagnose">Diagnose</button>
+          </div>
+          <div class="picked" id="picked" hidden><span id="pickedName"></span><button type="button" id="unpick">Clear</button></div>
+        </form>
+
+        <p id="idle" class="empty">Pick a pod from the Pods section, or type a question above.</p>
+
+        <div class="panel" id="scan" hidden aria-live="polite">
           <h2 id="scanTitle">Examining…</h2>
+          <p class="sub">This usually takes a few seconds.</p>
           <ol id="steps">
             <li>Reading pod status</li>
             <li>Reading events</li>
             <li>Reading logs</li>
             <li>Asking the AI</li>
           </ol>
+          <div class="sk" style="height: 26px; width: 70%; margin-bottom: 12px"></div>
+          <div class="sk" style="height: 14px; width: 95%; margin-bottom: 8px"></div>
+          <div class="sk" style="height: 14px; width: 80%"></div>
         </div>
 
-        <p id="error" hidden></p>
+        <div class="panel banner bad" id="error" hidden></div>
 
-        <div id="result" hidden>
-          <div class="report" id="report">
-            <section><h3>Root cause</h3><p id="rootCause"></p></section>
-            <section><h3>Fix</h3><p id="fix"></p></section>
-            <section><h3>Prevention</h3><p id="prevention"></p></section>
+        <article class="panel case" id="result" hidden>
+          <div class="case-head"><h2 id="caseTitle"></h2><span class="chip" id="caseChip" hidden></span></div>
+          <div id="report">
+            <section>
+              <h3>Root cause</h3>
+              <p class="headline" id="rcHead"></p>
+              <p class="rest" id="rcRest"></p>
+            </section>
           </div>
-          <p id="answer"></p>
-          <h3>Evidence</h3>
-          <div id="evidence"></div>
+          <div class="two" id="plans">
+            <section><h3>Fix</h3><ol id="fixList"></ol></section>
+            <section><h3>Prevention</h3><ul id="prevList"></ul></section>
+          </div>
+          <p id="plain" hidden></p>
+          <section>
+            <h3>Evidence</h3>
+            <div class="terminal">
+              <div class="tbar"><i></i><i></i><i></i><span id="termTitle">evidence</span></div>
+              <div id="evidence" role="log"></div>
+            </div>
+          </section>
           <div class="actions">
-            <button id="ticket" class="primary" type="button">Create Jira ticket</button>
-            <a id="slack" class="secondary" target="_blank" rel="noopener" hidden>Open Slack incident channel</a>
+            <button id="ticket" class="btn solid" type="button">Create Jira ticket</button>
+            <a id="slack" class="btn" target="_blank" rel="noopener" hidden>Open Slack incident channel</a>
             <span id="ticketResult"></span>
           </div>
+        </article>
+      </section>
+
+      <!-- ===== History ===== -->
+      <section class="view" id="view-history" hidden>
+        <div class="toolbar">
+          <p class="intro">Your recent questions. They are stored in this browser only.</p>
+          <button class="btn" id="clearHistory" type="button">Clear history</button>
         </div>
-      </main>
-
-      <aside class="panel">
-        <h2>Recent diagnoses</h2>
-        <p id="noHistory" class="muted">Nothing yet.</p>
+        <p id="noHistory" class="empty">Nothing yet. Run a diagnosis and it will appear here.</p>
         <ul id="history"></ul>
-      </aside>
-    </div>
+      </section>
+    </main>
   </div>
+</div>
 
-  <script>
-    // Everything from the server goes in with textContent, never innerHTML:
-    // pod logs are untrusted text and must not run as HTML.
-    const el = (id) => document.getElementById(id);
-    let selectedPod = null;
-    let report = null;
+<script>
+  // Text from the server always goes in with textContent, never innerHTML:
+  // pod logs are untrusted and must not run as HTML. innerHTML is used below
+  // only for SVG built from numbers.
+  const el = (id) => document.getElementById(id);
+  const VIEWS = { overview: "Overview", pods: "Pods", diagnose: "Diagnose", history: "History" };
+  const state = { pods: [], samples: [], live: true, updated: null, error: null, filter: "all", pod: null };
+  let report = null;
 
-    function saved(key, fallback) {
-      try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
+  function saved(key, fallback) {
+    try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
+  }
+  function make(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  // ---------- Sections (sidebar) ----------
+  function show(view) {
+    if (!VIEWS[view]) view = "overview";
+    for (const name in VIEWS) el("view-" + name).hidden = name !== view;
+    for (const button of document.querySelectorAll(".nav")) {
+      if (button.dataset.view === view) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+    }
+    el("viewTitle").textContent = VIEWS[view];
+    document.title = `${VIEWS[view]} · kube-medic`;
+    history.replaceState(null, "", "#" + view);
+  }
+  for (const button of document.querySelectorAll(".nav")) {
+    button.addEventListener("click", () => show(button.dataset.view));
+  }
+
+  // ---------- Dark mode ----------
+  function setTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    el("theme").textContent = theme === "dark" ? "Light mode" : "Dark mode";
+  }
+  setTheme(saved("theme", matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+  el("theme").addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    localStorage.setItem("theme", JSON.stringify(next));
+    setTheme(next);
+  });
+
+  // ---------- Small helpers ----------
+  function chipFor(pod) {
+    const s = pod.status;
+    if (pod.healthy) return ["ok", s.toUpperCase()];
+    if (/ImagePull|ErrImage/.test(s)) return ["warn", "IMAGE PULL"];
+    if (/CrashLoop/.test(s)) return ["bad", "CRASHLOOP"];
+    if (/OOM/.test(s)) return ["bad", "OOM KILLED"];
+    if (s === "Pending") return ["warn", "PENDING"];
+    return ["bad", s.toUpperCase()];
+  }
+  function makeChip(pod) {
+    const [kind, label] = chipFor(pod);
+    return make("span", "chip " + kind, label);
+  }
+  function ago(time) {
+    const seconds = Math.round((Date.now() - time) / 1000);
+    if (seconds < 10) return "just now";
+    if (seconds < 60) return `${seconds}s ago`;
+    if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
+    if (seconds < 86400) return `${Math.floor(seconds / 3600)} h ago`;
+    return `${Math.floor(seconds / 86400)} d ago`;
+  }
+
+  // ---------- Live status and sync ----------
+  function renderLive() {
+    const pill = el("live");
+    pill.className = "pill" + (state.error ? " offline" : !state.live ? " paused" : "");
+    el("liveText").textContent = state.error ? "Offline"
+      : !state.live ? "Paused"
+      : state.updated ? `Live · updated ${ago(state.updated)}` : "Live";
+    el("pause").textContent = state.live ? "Pause" : "Resume";
+  }
+  el("pause").addEventListener("click", () => {
+    state.live = !state.live;
+    renderLive();
+    if (state.live) loadAll();
+  });
+  el("sync").addEventListener("click", loadAll);
+  setInterval(renderLive, 1000);
+  setInterval(() => { if (state.live && !document.hidden) loadAll(); }, 5000);
+
+  async function loadAll() {
+    el("sync").classList.add("spin");
+    await Promise.all([loadPods(), loadAgent()]);
+    el("sync").classList.remove("spin");
+    renderLive();
+  }
+
+  // ---------- Pods: GET /pods ----------
+  async function loadPods() {
+    const namespace = el("namespace").value.trim();
+    try {
+      const response = await fetch(`/pods?namespace=${encodeURIComponent(namespace)}`);
+      if (!response.ok) throw new Error(response.status);
+      state.pods = (await response.json()).pods;
+      state.error = null;
+      state.updated = Date.now();
+      state.samples = [...state.samples, { t: state.updated, failing: state.pods.filter((p) => !p.healthy).length }].slice(-60);
+    } catch (error) {
+      state.error = `Could not load pods (${error.message})`;
+    }
+    renderOverview();
+    renderPodList();
+  }
+  el("namespace").addEventListener("change", () => {
+    state.pods = []; state.samples = []; state.pod = null; shownPods = "";
+    updatePicked();
+    loadAll();
+  });
+
+  // ---------- Overview ----------
+  function renderOverview() {
+    const pods = state.pods;
+    const failing = pods.filter((p) => !p.healthy).length;
+    const restarts = pods.reduce((sum, p) => sum + p.restarts, 0);
+    el("sTotal").textContent = state.error ? "–" : pods.length;
+    el("sHealthy").textContent = state.error ? "–" : pods.length - failing;
+    el("sFailing").textContent = state.error ? "–" : failing;
+    el("sRestarts").textContent = state.error ? "–" : restarts;
+
+    const banner = el("banner");
+    banner.hidden = state.error !== null || pods.length === 0;
+    if (!banner.hidden) {
+      banner.className = "banner " + (failing ? "bad" : "ok");
+      el("bannerText").textContent = failing
+        ? `${failing} of ${pods.length} pods need attention.`
+        : `All clear: ${pods.length} of ${pods.length} pods are healthy.`;
+      el("bannerAction").hidden = failing === 0;
     }
 
-    // ---- Dark mode ----
-    function setTheme(theme) {
-      document.documentElement.dataset.theme = theme;
-      el("theme").textContent = theme === "dark" ? "Light mode" : "Dark mode";
-    }
-    setTheme(saved("theme", matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
-    el("theme").addEventListener("click", () => {
-      const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-      localStorage.setItem("theme", JSON.stringify(next));
-      setTheme(next);
-    });
+    // Donut: a circle whose circumference is 100, so dash lengths are percentages
+    const failPct = pods.length ? (failing / pods.length) * 100 : 0;
+    el("donut").innerHTML = pods.length
+      ? `<svg class="donut" viewBox="0 0 42 42" role="img" aria-label="${pods.length - failing} healthy, ${failing} failing">
+           <circle cx="21" cy="21" r="15.9155" fill="none" stroke="var(--ok)" stroke-width="6"></circle>
+           <circle cx="21" cy="21" r="15.9155" fill="none" stroke="var(--bad)" stroke-width="6" stroke-dasharray="${failPct} ${100 - failPct}" stroke-dashoffset="25"></circle>
+           <text x="21" y="23.5" text-anchor="middle">${Math.round(100 - failPct)}%</text>
+         </svg>
+         <ul class="legend">
+           <li style="--c: var(--ok)">${pods.length - failing} healthy</li>
+           <li style="--c: var(--bad)">${failing} failing</li>
+         </ul>`
+      : "";
+    if (!pods.length) el("donut").replaceChildren(make("p", "empty", state.error || "No pods in this namespace."));
 
-    // ---- Live pod cards: GET /pods ----
-    function podCard(pod) {
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = pod.healthy ? "pod" : "pod sick";
-      card.setAttribute("aria-pressed", pod.name === selectedPod);
-      const dot = document.createElement("span");
-      dot.className = "dot";
-      const text = document.createElement("span");
-      const name = document.createElement("strong");
-      name.textContent = pod.name;
-      text.append(name, pod.restarts ? `${pod.status} · ${pod.restarts} restarts` : pod.status);
-      card.append(dot, text);
-      card.addEventListener("click", () => {
-        selectedPod = pod.name;
+    // Restarts per pod
+    const top = [...pods].filter((p) => p.restarts > 0).sort((a, b) => b.restarts - a.restarts).slice(0, 6);
+    const max = top.length ? top[0].restarts : 1;
+    el("bars").replaceChildren(...(top.length ? top.map((pod) => {
+      const row = make("div", "bar-row");
+      const fill = make("div", "fill" + (pod.healthy ? "" : " bad"));
+      fill.style.width = Math.max(4, (pod.restarts / max) * 100) + "%";
+      const track = make("div", "track");
+      track.append(fill);
+      row.append(make("span", "name", pod.name), track, make("span", "num", pod.restarts));
+      return row;
+    }) : [make("p", "empty", "No restarts. Nothing is crash looping.")]));
+
+    // Failing pods over time (one sample per refresh)
+    const samples = state.samples;
+    if (samples.length < 2) {
+      el("spark").replaceChildren(make("p", "empty", "Collecting data… a point is added every 5 seconds."));
+    } else {
+      const top = Math.max(1, ...samples.map((s) => s.failing));
+      const points = samples.map((s, i) => `${(i / (samples.length - 1)) * 300},${80 - (s.failing / top) * 70}`);
+      el("spark").innerHTML = `<svg class="spark" viewBox="0 0 300 90" preserveAspectRatio="none" role="img" aria-label="Failing pods over time, now ${samples[samples.length - 1].failing}">
+          <polygon points="0,80 ${points.join(" ")} 300,80" fill="var(--brand)" opacity=".15"></polygon>
+          <polyline points="${points.join(" ")}" fill="none" stroke="var(--brand)" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"></polyline>
+        </svg>`;
+    }
+  }
+  el("bannerAction").addEventListener("click", () => {
+    state.pod = null;
+    el("question").value = "Why are my pods failing?";
+    updatePicked();
+    show("diagnose");
+    el("form").requestSubmit();
+  });
+
+  // ---------- Agent activity: read the app's own /metrics ----------
+  async function loadAgent() {
+    try {
+      const response = await fetch("/metrics");
+      if (!response.ok) throw new Error(response.status);
+      const outcomes = {};
+      let sum = 0, count = 0;
+      for (const line of (await response.text()).split("\n")) {
+        let m = line.match(/^kube_medic_diagnoses_total\{outcome="([a-z_]+)"\} ([0-9.e+-]+)/);
+        if (m) outcomes[m[1]] = Number(m[2]);
+        m = line.match(/^kube_medic_model_seconds_(sum|count) ([0-9.e+-]+)/);
+        if (m && m[1] === "sum") sum = Number(m[2]);
+        if (m && m[1] === "count") count = Number(m[2]);
+      }
+      const total = Object.values(outcomes).reduce((a, b) => a + b, 0);
+      const rows = [["Diagnoses run", total], ["Answered by AI", outcomes.answered || 0], ["AI errors", outcomes.model_error || 0],
+        ["Average AI time", count ? (sum / count).toFixed(1) + " s" : "–"]];
+      el("agent").replaceChildren(...rows.map(([label, value]) => {
+        const row = make("div", "bar-row");
+        row.style.gridTemplateColumns = "1fr auto";
+        row.append(make("span", "name", label), make("strong", "num", value));
+        return row;
+      }));
+    } catch {
+      el("agent").replaceChildren(make("p", "empty", "Metrics are not available."));
+    }
+  }
+
+  // ---------- Pods list (vertical) ----------
+  let shownPods = "";
+  function renderPodList() {
+    el("podsNote").textContent = state.error
+      || (state.pods.length ? `${state.pods.length} pods in namespace ${el("namespace").value.trim()}` : "No pods in this namespace.");
+    const list = state.filter === "failing" ? state.pods.filter((p) => !p.healthy) : state.pods;
+    // Redraw only on a change, so hover and keyboard focus aren't lost every 5 seconds
+    const latest = JSON.stringify([state.filter, list]);
+    if (latest === shownPods) return;
+    shownPods = latest;
+    el("pods").replaceChildren(...list.map((pod) => {
+      const row = make("button", "row" + (pod.healthy ? "" : " sick"));
+      row.type = "button";
+      const name = make("div");
+      name.append(make("strong", "", pod.name), make("small", "", pod.status));
+      row.append(makeChip(pod), name, make("span", "badge", `${pod.restarts} restarts`), make("span", "go", "Diagnose →"));
+      row.addEventListener("click", () => {
+        state.pod = pod.name;
         el("question").value = `Why is pod ${pod.name} failing?`;
-        for (const other of el("pods").children) other.setAttribute("aria-pressed", other === card);
+        updatePicked();
+        show("diagnose");
         el("form").requestSubmit();
       });
-      return card;
-    }
-
-    let shownPods = "";
-    async function loadPods() {
-      const namespace = el("namespace").value.trim();
-      try {
-        const response = await fetch(`/pods?namespace=${encodeURIComponent(namespace)}`);
-        if (!response.ok) throw new Error(response.status);
-        const { pods } = await response.json();
-        el("total").textContent = pods.length;
-        el("failing").textContent = pods.filter((p) => !p.healthy).length;
-        el("restarts").textContent = pods.reduce((sum, p) => sum + p.restarts, 0);
-        el("podsNote").textContent = pods.length
-          ? `Namespace ${namespace} · refreshes every 5 seconds`
-          : `No pods in namespace ${namespace}.`;
-        // Redraw only on a change, so hover and keyboard focus aren't lost every 5 seconds.
-        const latest = JSON.stringify(pods);
-        if (latest !== shownPods) {
-          el("pods").replaceChildren(...pods.map(podCard));
-          shownPods = latest;
-        }
-      } catch (error) {
-        for (const id of ["total", "failing", "restarts"]) el(id).textContent = "–";
-        el("pods").replaceChildren();
-        shownPods = "";
-        el("podsNote").textContent = `Could not load pods (${error.message}).`;
-      }
-    }
-    el("namespace").addEventListener("change", () => { selectedPod = null; loadPods(); });
-    el("question").addEventListener("input", () => {
-      selectedPod = null;
-      for (const card of el("pods").children) card.setAttribute("aria-pressed", "false");
+      return row;
+    }));
+    if (!list.length && state.pods.length) el("pods").replaceChildren(make("p", "empty", "No failing pods. Nice."));
+  }
+  for (const button of document.querySelectorAll("[data-filter]")) {
+    button.addEventListener("click", () => {
+      state.filter = button.dataset.filter;
+      for (const other of document.querySelectorAll("[data-filter]")) other.setAttribute("aria-pressed", other === button);
+      renderPodList();
     });
-    setInterval(() => { if (!document.hidden) loadPods(); }, 5000);
-    loadPods();
+  }
 
-    // ---- Scanning animation ----
-    // /ask is one request, so these steps run on a timer. The last one waits for the reply.
-    let timer;
-    function startScan(title) {
-      const steps = [...el("steps").children];
-      let current = 0;
-      const draw = () => steps.forEach((step, i) => {
-        step.className = i < current ? "done" : i === current ? "now" : "";
+  // ---------- Diagnose ----------
+  function updatePicked() {
+    el("picked").hidden = !state.pod;
+    el("pickedName").textContent = state.pod ? `Looking at pod ${state.pod}` : "";
+  }
+  el("unpick").addEventListener("click", () => { state.pod = null; updatePicked(); });
+  el("question").addEventListener("input", () => { state.pod = null; updatePicked(); });
+
+  // /ask is a single request, so these steps run on a timer. The last one waits for the reply.
+  let timer;
+  function startScan(title) {
+    const steps = [...el("steps").children];
+    let current = 0;
+    const draw = () => steps.forEach((step, i) => { step.className = i < current ? "done" : i === current ? "now" : ""; });
+    el("scanTitle").textContent = title;
+    el("scan").hidden = false;
+    draw();
+    timer = setInterval(() => { if (current < steps.length - 1) { current += 1; draw(); } }, 700);
+  }
+  function stopScan() { clearInterval(timer); el("scan").hidden = true; }
+
+  const WORRYING = /error|exception|fail|backoff|oomkilled|denied|refused|fatal/i;
+  function showEvidence(text, title) {
+    el("termTitle").textContent = title;
+    el("evidence").replaceChildren(...text.split("\n").map((line, i) => {
+      const row = make("div", "ln" + (WORRYING.test(line) ? " hit" : ""));
+      row.append(make("span", "no", i + 1), make("span", "tx", line));
+      return row;
+    }));
+  }
+  function steps(text) {
+    let lines = text.split(/\n+/).map((l) => l.replace(/^\s*(\d+[.)]|[-*•])\s*/, "").trim()).filter(Boolean);
+    if (lines.length === 1) lines = lines[0].split(/(?<=[.!?])\s+/);
+    return lines;
+  }
+  function fillList(list, text) { list.replaceChildren(...steps(text).map((line) => make("li", "", line))); }
+
+  async function showSlackLink(namespace, pod) {
+    el("slack").hidden = true;
+    if (!pod) return;
+    try {
+      const response = await fetch(`/incidents/${encodeURIComponent(namespace)}/${encodeURIComponent(pod)}`);
+      const data = await response.json();
+      if (response.ok && data.url?.startsWith("https://slack.com/")) {
+        el("slack").href = data.url;
+        el("slack").hidden = false;
+      }
+    } catch { /* no button if Slack can't be reached */ }
+  }
+
+  el("form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const question = el("question").value;
+    const namespace = el("namespace").value.trim();
+    const pod = state.pod;
+    const known = state.pods.find((p) => p.name === pod);
+
+    el("diagnose").disabled = true;
+    for (const id of ["idle", "error", "result"]) el(id).hidden = true;
+    el("ticketResult").textContent = "";
+    startScan(`Examining ${pod || namespace}…`);
+
+    try {
+      const response = await fetch("/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question, namespace, pod }),
       });
-      el("scanTitle").textContent = title;
-      el("scan").hidden = false;
-      draw();
-      timer = setInterval(() => {
-        if (current < steps.length - 1) { current += 1; draw(); }
-      }, 700);
-    }
-    function stopScan() {
-      clearInterval(timer);
-      el("scan").hidden = true;
-    }
+      const data = await response.json();
+      if (!response.ok) throw new Error(JSON.stringify(data.detail));
 
-    // ---- Showing a diagnosis ----
-    const WORRYING = /error|exception|fail|backoff|oomkilled|denied|refused|fatal/i;
-    function showEvidence(text) {
-      el("evidence").replaceChildren(...text.split("\n").map((line) => {
-        const span = document.createElement("span");
-        if (WORRYING.test(line)) span.className = "hit";
-        span.textContent = line;
-        return span;
-      }));
-    }
+      el("caseTitle").textContent = pod || `Namespace ${namespace}`;
+      el("caseChip").hidden = !known;
+      if (known) { const [kind, label] = chipFor(known); el("caseChip").className = "chip " + kind; el("caseChip").textContent = label; }
 
-    async function showSlackLink(namespace, pod) {
-      el("slack").hidden = true;
-      if (!pod) return;
-      try {
-        const response = await fetch(`/incidents/${encodeURIComponent(namespace)}/${encodeURIComponent(pod)}`);
-        const data = await response.json();
-        if (response.ok && data.url?.startsWith("https://slack.com/")) {
-          el("slack").href = data.url;
-          el("slack").hidden = false;
-        }
-      } catch { /* no button if Slack can't be reached */ }
-    }
-
-    el("form").addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const question = el("question").value;
-      const namespace = el("namespace").value.trim();
-      const pod = selectedPod;
-
-      el("diagnose").disabled = true;
-      for (const id of ["idle", "error", "result"]) el(id).hidden = true;
-      el("ticketResult").textContent = "";
-      startScan(`Examining ${pod || namespace}…`);
-
-      try {
-        const response = await fetch("/ask", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ question, namespace, pod }),
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(JSON.stringify(data.detail));
-
-        el("report").hidden = !data.report;
-        el("answer").hidden = Boolean(data.report);
-        if (data.report) {
-          el("rootCause").textContent = data.report.root_cause;
-          el("fix").textContent = data.report.fix;
-          el("prevention").textContent = data.report.prevention;
-        } else {
-          el("answer").textContent = data.answer || "No AI answer: " + (data.model_error || "model is off");
-        }
-        showEvidence(data.evidence);
-        report = {
-          summary: `[${namespace}] ${question}`.slice(0, 200),
-          details: ((data.answer ? data.answer + "\n\n" : "") + data.evidence).slice(0, 30000),
-        };
-        el("ticket").disabled = false;
-        el("result").hidden = false;
-        showSlackLink(namespace, pod);
-        remember({ question, namespace, pod, time: Date.now() });
-      } catch (error) {
-        el("error").textContent = "Something went wrong: " + error.message;
-        el("error").hidden = false;
-      } finally {
-        stopScan();
-        el("diagnose").disabled = false;
+      const structured = Boolean(data.report);
+      el("report").hidden = el("plans").hidden = !structured;
+      el("plain").hidden = structured;
+      if (structured) {
+        const [first, ...others] = data.report.root_cause.split(/(?<=[.!?])\s+/);
+        el("rcHead").textContent = first;
+        el("rcRest").textContent = others.join(" ");
+        el("rcRest").hidden = others.length === 0;
+        fillList(el("fixList"), data.report.fix);
+        fillList(el("prevList"), data.report.prevention);
+      } else {
+        el("plain").textContent = data.answer || "No AI answer: " + (data.model_error || "model is off");
       }
-    });
-
-    // ---- Jira: POST /tickets ----
-    el("ticket").addEventListener("click", async () => {
-      el("ticket").disabled = true;
-      try {
-        const response = await fetch("/tickets", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(report),
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.detail);
-        const link = document.createElement("a");
-        link.href = data.url;
-        link.target = "_blank";
-        link.textContent = data.url;
-        el("ticketResult").replaceChildren("Created: ", link);
-      } catch (error) {
-        el("ticketResult").textContent = error.message;
-        el("ticket").disabled = false;
-      }
-    });
-
-    // ---- Recent diagnoses, kept in this browser only ----
-    function remember(entry) {
-      const history = [entry, ...saved("history", [])].slice(0, 5);
-      localStorage.setItem("history", JSON.stringify(history));
-      showHistory();
+      showEvidence(data.evidence, `evidence · ${pod || namespace}`);
+      report = {
+        summary: `[${namespace}] ${question}`.slice(0, 200),
+        details: ((data.answer ? data.answer + "\n\n" : "") + data.evidence).slice(0, 30000),
+      };
+      el("ticket").disabled = false;
+      el("result").hidden = false;
+      showSlackLink(namespace, pod);
+      remember({ question, namespace, pod, status: known ? chipFor(known) : null, time: Date.now() });
+    } catch (error) {
+      el("error").textContent = "Something went wrong: " + error.message;
+      el("error").hidden = false;
+    } finally {
+      stopScan();
+      el("diagnose").disabled = false;
     }
-    function showHistory() {
-      const history = saved("history", []);
-      el("noHistory").hidden = history.length > 0;
-      el("history").replaceChildren(...history.map((entry) => {
-        const button = document.createElement("button");
-        button.type = "button";
-        const name = document.createElement("strong");
-        name.textContent = entry.pod || entry.question;
-        const when = document.createElement("div");
-        when.className = "muted";
-        when.textContent = `${entry.namespace} · ${new Date(entry.time).toLocaleString()}`;
-        button.append(name, when);
-        button.title = "Ask this again";
-        button.addEventListener("click", () => {
-          el("question").value = entry.question;
-          el("namespace").value = entry.namespace;
-          selectedPod = entry.pod;
-          loadPods();
-          el("form").requestSubmit();
-        });
-        const item = document.createElement("li");
-        item.append(button);
-        return item;
-      }));
+  });
+
+  // ---------- Jira: POST /tickets ----------
+  el("ticket").addEventListener("click", async () => {
+    el("ticket").disabled = true;
+    try {
+      const response = await fetch("/tickets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(report),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail);
+      const link = make("a", "", data.url);
+      link.href = data.url;
+      link.target = "_blank";
+      link.rel = "noopener";
+      el("ticketResult").replaceChildren("Created: ", link);
+    } catch (error) {
+      el("ticketResult").textContent = error.message;
+      el("ticket").disabled = false;
     }
-    showHistory();
-  </script>
+  });
+
+  // ---------- History (this browser only) ----------
+  function remember(entry) {
+    localStorage.setItem("history", JSON.stringify([entry, ...saved("history", [])].slice(0, 10)));
+    renderHistory();
+  }
+  function renderHistory() {
+    const entries = saved("history", []);
+    el("noHistory").hidden = entries.length > 0;
+    el("clearHistory").hidden = entries.length === 0;
+    el("history").replaceChildren(...entries.map((entry) => {
+      const row = make("button", "row");
+      row.type = "button";
+      const chip = entry.status ? make("span", "chip " + entry.status[0], entry.status[1]) : make("span", "chip ok", "QUESTION");
+      const text = make("div");
+      text.append(make("strong", "", entry.pod || entry.question), make("small", "", `${entry.namespace} · ${entry.question}`));
+      row.append(chip, text, make("span", "badge", ago(entry.time)), make("span", "go", "Ask again →"));
+      row.addEventListener("click", () => {
+        el("namespace").value = entry.namespace;
+        el("question").value = entry.question;
+        state.pod = entry.pod;
+        updatePicked();
+        show("diagnose");
+        el("form").requestSubmit();
+      });
+      const item = make("li");
+      item.append(row);
+      return item;
+    }));
+  }
+  el("clearHistory").addEventListener("click", () => { localStorage.removeItem("history"); renderHistory(); });
+  setInterval(renderHistory, 30000);
+
+  // ---------- Start ----------
+  renderHistory();
+  show(location.hash.slice(1));
+  loadAll();
+</script>
 </body>
 </html>
