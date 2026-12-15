@@ -132,8 +132,8 @@ def diagnose(api, body: Question) -> dict:
             result["report"] = report.parse(result["answer"])
             outcome = "answered"
         except llm.ModelError as error:
-            log.warning("Model call failed: %s", error)
-            result["model_error"] = str(error)[:200]
+            log.exception("Model call failed")
+            result["model_error"] = "Model call failed"
             outcome = "model_error"
 
     DIAGNOSES.labels(outcome=outcome).inc()
