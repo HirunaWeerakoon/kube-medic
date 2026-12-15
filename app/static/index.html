@@ -6,27 +6,29 @@
   <title>kube-medic</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
   <style>
     /* Palette: #E3F2FD  #90CAF9  #2196F3  #0D47A1  and white */
     :root {
-      --bg: #E3F2FD; --panel: #ffffff; --ink: #0B2447; --muted: #3F5C8A; --line: rgba(144, 202, 249, .7);
+      --bg: #E3F2FD; --panel: #ffffff; --soft: #F1F8FE; --ink: #0B2447; --muted: #4A6590; --line: rgba(144, 202, 249, .55);
       --accent: #2196F3; --link: #0D47A1; --btn-bg: #0D47A1; --btn-ink: #ffffff;
-      --side: #0D47A1; --nav-on-bg: #E3F2FD; --nav-on-ink: #0D47A1;
+      --side: #0D47A1; --nav-on-bg: #ffffff; --nav-on-ink: #0D47A1;
+      --bar: rgba(144, 202, 249, .75); --tick: rgba(13, 71, 161, .12);
       --bad: #b3261e; --bad-bg: #fde8e6; --warn: #8a5300; --warn-bg: #fff1d6; --ok: #1a7f4e; --ok-bg: #dcf5e8;
       --info: #0D47A1; --info-bg: #E3F2FD;
-      --grid: rgba(33, 150, 243, .08); --shadow: 0 10px 30px rgba(13, 71, 161, .12);
+      --shadow: 0 1px 2px rgba(13, 71, 161, .06), 0 12px 32px rgba(13, 71, 161, .08);
       --head: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
       --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
       --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
     }
     :root[data-theme="dark"] {
-      --bg: #061A3A; --panel: #0B2A5E; --ink: #E9F3FF; --muted: #A9C7EE; --line: rgba(144, 202, 249, .25);
+      --bg: #040E22; --panel: #0A1C40; --soft: rgba(144, 202, 249, .07); --ink: #E9F3FF; --muted: #9DBBE6; --line: rgba(144, 202, 249, .16);
       --accent: #90CAF9; --link: #90CAF9; --btn-bg: #90CAF9; --btn-ink: #04122B;
-      --side: #04122B; --nav-on-bg: #90CAF9; --nav-on-ink: #04122B;
+      --side: #071633; --nav-on-bg: #90CAF9; --nav-on-ink: #04122B;
+      --bar: rgba(144, 202, 249, .28); --tick: rgba(144, 202, 249, .16);
       --bad: #ff8a80; --bad-bg: #4a1a1f; --warn: #ffcc66; --warn-bg: #4a3a12; --ok: #6fdca4; --ok-bg: #124230;
-      --info: #90CAF9; --info-bg: rgba(144, 202, 249, .16);
-      --grid: rgba(144, 202, 249, .06); --shadow: 0 10px 30px rgba(0, 0, 0, .35);
+      --info: #90CAF9; --info-bg: rgba(144, 202, 249, .14);
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px rgba(0, 0, 0, .35);
     }
     * { box-sizing: border-box; }
     body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 var(--body); }
@@ -37,106 +39,143 @@
     [hidden] { display: none !important; }
     :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
-    .app { display: grid; grid-template-columns: 250px 1fr; min-height: 100vh; }
+    .app { display: grid; grid-template-columns: 252px minmax(0, 1fr); gap: 20px; padding: 16px; min-height: 100vh; }
 
-    /* ---- Sidebar ---- */
-    .side { background: var(--side); color: #fff; padding: 22px 16px; display: flex; flex-direction: column; gap: 20px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
-    .brand { display: flex; align-items: center; gap: 12px; font: 800 21px var(--head); padding: 0 8px; }
-    nav { display: flex; flex-direction: column; gap: 4px; }
-    .group { margin: 12px 0 2px; padding: 0 14px; font: 700 11px var(--body); letter-spacing: .1em; text-transform: uppercase; color: #90CAF9; }
-    .nav { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; background: transparent; color: #E3F2FD; border: 0; border-radius: 12px; padding: 0 14px; font-weight: 600; text-align: left; }
-    .nav:hover { background: rgba(255, 255, 255, .12); }
-    .nav[aria-current="page"] { background: var(--nav-on-bg); color: var(--nav-on-ink); }
-    .nav svg, #sync svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-    .side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 10px; padding: 0 8px; font-size: 13px; color: #90CAF9; }
-    #theme { min-height: 44px; background: transparent; color: #fff; border: 1px solid #90CAF9; border-radius: 999px; padding: 6px 16px; }
+    /* ---- Sidebar (a floating card) ---- */
+    .side { background: var(--side); color: #fff; border-radius: 28px; padding: 24px 14px; display: flex; flex-direction: column; gap: 18px; position: sticky; top: 16px; height: calc(100vh - 32px); overflow-y: auto; }
+    .brand { display: flex; align-items: center; gap: 12px; font: 800 21px var(--head); padding: 0 12px; }
+    nav { display: flex; flex-direction: column; gap: 3px; }
+    .group { margin: 14px 0 4px; padding: 0 14px; font: 700 11px var(--body); letter-spacing: .1em; text-transform: uppercase; color: #90CAF9; }
+    .nav { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; background: transparent; color: #E3F2FD; border: 0; border-radius: 14px; padding: 0 14px; font-weight: 600; text-align: left; }
+    .nav:hover { background: rgba(255, 255, 255, .1); }
+    .nav[aria-current="page"] { background: var(--nav-on-bg); color: var(--nav-on-ink); box-shadow: 0 6px 16px rgba(0, 0, 0, .18); }
+    .nav svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+    .count { margin-left: auto; min-width: 22px; padding: 0 7px; border-radius: 999px; background: #ff6b5e; color: #1b0603; font: 700 12px/20px var(--body); text-align: center; }
+    .side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 10px; padding: 0 12px; font-size: 13px; color: #90CAF9; }
+    #theme { min-height: 44px; background: transparent; color: #fff; border: 1px solid rgba(144, 202, 249, .6); border-radius: 999px; padding: 6px 16px; }
 
-    /* ---- Top bar ---- */
-    .topbar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 28px; background: var(--panel); border-bottom: 1px solid var(--line); box-shadow: 0 4px 16px rgba(13, 71, 161, .08); }
-    .topbar h1 { font-size: 22px; }
+    /* ---- Page header ---- */
+    .pagehead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 8px 4px 22px; }
+    .pagehead h1 { font-size: 32px; letter-spacing: -.02em; line-height: 1.2; }
+    .subtitle { margin: 2px 0 0; color: var(--muted); }
     .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-    .ns { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; font-weight: 600; }
-    .ns input { width: 130px; min-height: 40px; border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; background: var(--bg); color: var(--ink); }
-    .pill { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 999px; background: var(--ok-bg); color: var(--ok); font-weight: 600; font-size: 13px; }
+    .ns { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 6px 0 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 13px; font-weight: 600; }
+    .ns input { width: 110px; min-height: 34px; border: 0; border-radius: 999px; padding: 4px 12px; background: var(--soft); color: var(--ink); font-weight: 600; }
+    .pill { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--ok-bg); color: var(--ok); font-weight: 600; font-size: 13px; }
     .pill .dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; animation: ping 1.8s ease-out infinite; }
     .pill.paused { background: var(--warn-bg); color: var(--warn); }
     .pill.paused .dot, .pill.offline .dot { animation: none; }
     .pill.offline { background: var(--bad-bg); color: var(--bad); }
-    .btn { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; border-radius: 999px; padding: 0 18px; font-weight: 600; border: 2px solid var(--btn-bg); background: transparent; color: var(--ink); text-decoration: none; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border-radius: 999px; padding: 0 20px; font-weight: 600; border: 2px solid var(--btn-bg); background: transparent; color: var(--ink); text-decoration: none; }
     .btn.solid { background: var(--btn-bg); color: var(--btn-ink); }
+    .btn.small { min-height: 36px; padding: 0 14px; font-size: 13px; }
     .btn:disabled { opacity: .6; cursor: wait; }
-    #sync svg { width: 18px; height: 18px; }
+    #sync svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     #sync.spin svg { animation: spin .8s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
 
-    /* ---- Content ---- */
-    main { padding: 26px 28px 40px; background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 32px 32px; min-height: calc(100vh - 70px); }
-    .view { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+    /* ---- Cards and the bento grid ---- */
+    .view { display: flex; flex-direction: column; gap: 16px; }
     .intro { margin: 0; color: var(--muted); }
-    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); padding: 22px; }
-    .panel h2 { font-size: 17px; margin-bottom: 4px; }
-    .panel .sub { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+    .card, .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 24px; box-shadow: var(--shadow); padding: 22px 24px; min-width: 0; }
+    .card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .card-head h2, .panel h2 { font-size: 16px; font-weight: 700; margin: 0; }
+    .card-head .grow { margin-left: auto; }
+    .icon { display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--info-bg); color: var(--info); flex: none; }
+    .icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .round { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--ink); margin-left: auto; }
+    .round:hover { background: var(--soft); }
+    .round svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .panel .sub, .sub { margin: -10px 0 14px; color: var(--muted); font-size: 13px; }
     h3 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
 
-    .banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; border-radius: 16px; padding: 16px 20px; font-weight: 600; }
-    .banner.bad { background: var(--bad-bg); color: var(--bad); }
-    .banner.ok { background: var(--ok-bg); color: var(--ok); }
-    .banner .btn { color: inherit; border-color: currentColor; }
+    .bento { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+    .c3 { grid-column: span 3; } .c4 { grid-column: span 4; } .c8 { grid-column: span 8; } .c12 { grid-column: span 12; }
 
-    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }
-    .stat strong { display: block; font: 800 34px/1.2 var(--head); }
-    .stat span { color: var(--muted); font-size: 13px; font-weight: 500; }
-    .stat.bad strong { color: var(--bad); }
-    .stat.ok strong { color: var(--ok); }
-    .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .stat .big { font: 800 46px/1.1 var(--head); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+    .stat.bad .big { color: var(--bad); }
+    .delta-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; min-height: 26px; font-size: 12px; color: var(--muted); }
+    .delta { border-radius: 8px; padding: 2px 9px; font: 700 12px var(--body); }
+    .delta.good { background: var(--ok-bg); color: var(--ok); }
+    .delta.bad { background: var(--bad-bg); color: var(--bad); }
+    .delta.flat { background: var(--info-bg); color: var(--info); }
 
-    .donut-wrap { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
-    .donut { width: 150px; height: 150px; flex: none; }
-    .donut text { fill: var(--ink); font: 800 9px var(--head); }
-    .legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-    .legend li::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; background: var(--c); }
-    .bars { display: grid; gap: 10px; }
-    .bar-row { display: grid; grid-template-columns: minmax(0, 110px) 1fr 44px; align-items: center; gap: 10px; font-size: 13px; }
-    .bar-row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .track { height: 10px; border-radius: 999px; background: var(--info-bg); overflow: hidden; }
-    .fill { height: 100%; border-radius: 999px; background: var(--accent); }
-    .fill.bad { background: var(--bad); }
-    .bar-row .num { text-align: right; font-family: var(--mono); }
-    .spark { width: 100%; height: 110px; }
+    .chart-note { margin: 0; }
     .empty { color: var(--muted); margin: 0; }
-
-    /* ---- Line charts (Trends) ---- */
     .linechart { width: 100%; height: auto; display: block; }
     .linechart text { fill: var(--muted); font: 500 10px var(--body); }
-    .linechart .grid { stroke: var(--line); stroke-width: 1; }
+    .linechart .bubble-text { fill: var(--btn-ink); font: 700 11px var(--body); }
+    .linechart .grid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 4; }
 
-    /* ---- Lists ---- */
-    .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
-    .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--panel); }
-    .seg button { min-height: 40px; padding: 0 18px; border: 0; background: transparent; color: var(--ink); font-weight: 600; }
+    /* Insight card */
+    .accent { background: #0D47A1; border-color: #0D47A1; color: #fff; display: flex; flex-direction: column; gap: 16px; }
+    .accent .icon { background: rgba(255, 255, 255, .16); color: #fff; }
+    .accent h2 { color: #E3F2FD; }
+    .insight-text { margin: 0; font: 600 24px/1.35 var(--head); letter-spacing: -.01em; }
+    .insight-text mark { background: #90CAF9; color: #0B2447; border-radius: 8px; padding: 0 8px; }
+    .segs { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; margin-top: auto; }
+    .segs i { height: 12px; border-radius: 4px; background: rgba(255, 255, 255, .25); }
+    .segs i.on { background: #fff; }
+    .accent .btn { border-color: #fff; background: #fff; color: #0D47A1; align-self: flex-start; }
+
+    /* Pod map */
+    .map { display: flex; flex-wrap: wrap; gap: 8px; }
+    .cell { width: 38px; height: 38px; border-radius: 11px; border: 0; background: var(--ok); opacity: .85; }
+    .cell.bad { background: var(--bad); opacity: 1; animation: beat 1.8s ease-in-out infinite; }
+    .cell:hover { transform: scale(1.12); }
+    @keyframes beat { 50% { opacity: .55; } }
+    .legend { display: flex; gap: 16px; margin-top: 16px; font-size: 13px; color: var(--muted); }
+    .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 7px; background: var(--c); }
+
+    /* Vertical bars */
+    .vbars { display: flex; align-items: flex-end; gap: 12px; }
+    .vbar { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .vtrack { width: 100%; height: 150px; display: flex; align-items: flex-end; background: var(--soft); border-radius: 12px; overflow: hidden; }
+    .vfill { width: 100%; background: var(--bar); border-radius: 12px; }
+    .vbar.hi .vfill { background: var(--accent); }
+    .vbar .val { font: 600 12px var(--mono); color: var(--muted); }
+    .vbar.hi .val { color: var(--ink); font-weight: 700; }
+    .vlabel { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted); }
+
+    /* Gauge */
+    .gauge { width: 100%; max-width: 280px; display: block; margin: 0 auto; }
+    .gauge .num { fill: var(--ink); font: 800 30px var(--head); }
+    .gauge .cap { fill: var(--muted); font: 500 11px var(--body); }
+
+    .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }
+    .fact strong { display: block; font: 800 30px/1.2 var(--head); font-variant-numeric: tabular-nums; }
+    .fact span { color: var(--muted); font-size: 13px; }
+
+    /* ---- Tables ---- */
+    .tablecard { padding: 18px 16px 8px; }
+    .tool { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 0 8px 14px; }
+    .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--soft); }
+    .seg button { min-height: 38px; padding: 0 18px; border: 0; background: transparent; color: var(--ink); font-weight: 600; }
     .seg button[aria-pressed="true"] { background: var(--btn-bg); color: var(--btn-ink); }
-    .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-    .row { display: grid; grid-template-columns: 130px minmax(0, 1fr) auto auto; align-items: center; gap: 16px; width: 100%; text-align: left; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-left: 5px solid var(--ok); border-radius: 14px; padding: 14px 18px; }
-    button.row { transition: transform .15s, box-shadow .15s; }
-    button.row:hover { transform: translateX(4px); box-shadow: var(--shadow); }
-    .row.sick { border-left-color: var(--bad); }
-    .row.info { border-left-color: var(--accent); }
-    .row strong { display: block; overflow-wrap: anywhere; font-family: var(--head); }
-    .row small { color: var(--muted); overflow-wrap: anywhere; }
+    .thead, .trow { display: grid; grid-template-columns: minmax(0, 2.2fr) 150px minmax(0, 1fr) 120px; gap: 16px; align-items: center; padding: 0 12px; }
+    .thead { padding-bottom: 10px; font: 600 11px var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+    .trow { width: 100%; padding-top: 14px; padding-bottom: 14px; background: transparent; border: 0; border-top: 1px solid var(--line); border-radius: 0; color: var(--ink); text-align: left; }
+    button.trow:hover { background: var(--soft); }
+    .main strong { display: block; overflow-wrap: anywhere; font-family: var(--head); font-weight: 600; }
+    .main small { display: block; color: var(--muted); overflow-wrap: anywhere; }
     .mono { font-family: var(--mono); font-size: 12px; }
-    .chip { display: inline-block; border-radius: 8px; padding: 3px 10px; font: 700 11px/1.5 var(--body); letter-spacing: .05em; white-space: nowrap; text-align: center; }
+    .chip { display: inline-block; border-radius: 8px; padding: 3px 10px; font: 700 11px/1.5 var(--body); letter-spacing: .05em; white-space: nowrap; text-align: center; justify-self: start; }
     .chip.bad { background: var(--bad-bg); color: var(--bad); }
     .chip.warn { background: var(--warn-bg); color: var(--warn); }
     .chip.ok { background: var(--ok-bg); color: var(--ok); }
     .chip.info { background: var(--info-bg); color: var(--info); }
-    .badge { font: 600 12px var(--mono); color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 2px 8px; white-space: nowrap; }
-    .go { color: var(--link); font-weight: 700; white-space: nowrap; }
-    .meter { display: grid; gap: 4px; min-width: 120px; font: 600 12px var(--mono); color: var(--muted); }
+    .badge { font: 600 12px var(--mono); color: var(--muted); }
+    .go { justify-self: end; border: 1px solid var(--line); border-radius: 999px; padding: 4px 14px; font-weight: 600; font-size: 13px; color: var(--link); white-space: nowrap; }
+    .meter { display: grid; gap: 5px; font: 600 12px var(--mono); color: var(--muted); }
+    .track { height: 8px; border-radius: 999px; background: var(--info-bg); overflow: hidden; }
+    .fill { height: 100%; border-radius: 999px; background: var(--accent); }
+    .fill.bad { background: var(--bad); }
+    .tablecard .empty { padding: 18px 12px; }
 
     /* ---- Diagnose ---- */
     .ask { display: flex; flex-wrap: wrap; gap: 10px; }
-    .ask input { flex: 1 1 280px; min-height: 48px; border: 2px solid var(--line); border-radius: 999px; padding: 0 20px; font-size: 16px; background: var(--bg); color: var(--ink); }
-    .ask .btn { min-height: 48px; padding: 0 28px; }
+    .ask input { flex: 1 1 280px; min-height: 50px; border: 2px solid var(--line); border-radius: 999px; padding: 0 22px; font-size: 16px; background: var(--soft); color: var(--ink); }
+    .ask .btn { min-height: 50px; padding: 0 30px; }
     .picked { display: flex; align-items: center; gap: 10px; margin-top: 10px; color: var(--muted); font-size: 13px; }
     .picked button { background: transparent; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); padding: 2px 12px; }
 
@@ -157,11 +196,12 @@
     .headline { margin: 0 0 6px; font: 700 22px/1.4 var(--head); }
     .rest { margin: 0; color: var(--muted); }
     .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
-    .two section { border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+    .two section { border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; background: var(--soft); }
     .two ol, .two ul { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
     #plain { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .banner { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; border-radius: 16px; padding: 16px 20px; font-weight: 600; background: var(--bad-bg); color: var(--bad); }
 
-    .terminal { border-radius: 14px; overflow: hidden; background: #061A3A; border: 1px solid #0D47A1; }
+    .terminal { border-radius: 18px; overflow: hidden; background: #061A3A; border: 1px solid #0D47A1; }
     .tbar { display: flex; align-items: center; gap: 7px; padding: 10px 14px; background: #0D47A1; color: #E3F2FD; font: 12px var(--mono); }
     .tbar i { width: 11px; height: 11px; border-radius: 50%; background: #ff6b5e; }
     .tbar i:nth-child(2) { background: #ffbd44; }
@@ -174,19 +214,25 @@
     .ln.hit { background: rgba(255, 107, 94, .18); border-left-color: #ff6b5e; color: #ffd9d5; }
     .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 
+    @media (max-width: 1100px) {
+      .c3 { grid-column: span 6; } .c8, .c12 { grid-column: span 12; } .c4 { grid-column: span 6; }
+      .accent.c4, .wide { grid-column: span 12; }
+    }
     @media (max-width: 860px) {
-      .app { grid-template-columns: 1fr; }
-      .side { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 12px 14px; gap: 10px; overflow: visible; }
+      .app { grid-template-columns: 1fr; padding: 10px; gap: 12px; }
+      .side { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 12px 14px; gap: 8px; border-radius: 22px; overflow: visible; }
       nav { flex-direction: row; flex-wrap: wrap; }
       .group { display: none; }
       .nav { width: auto; }
       .side-foot { margin: 0 0 0 auto; }
       .side-foot small { display: none; }
-      .topbar { padding: 12px 16px; position: static; }
-      main { padding: 18px 14px 32px; }
-      .row { grid-template-columns: 1fr auto; }
-      .row .chip { grid-column: 1; justify-self: start; }
-      .row .go { display: none; }
+      .thead { display: none; }
+      .trow { grid-template-columns: 1fr auto; row-gap: 6px; }
+      .trow .go { display: none; }
+    }
+    @media (max-width: 560px) {
+      .c3, .c4 { grid-column: span 12; }
+      .pagehead h1 { font-size: 26px; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -207,7 +253,7 @@
       <button class="nav" data-view="trends" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9"/><path d="M15 6h6v6"/></svg>Trends</button>
       <button class="nav" data-view="alerts" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>Alerts</button>
       <div class="group">Cluster</div>
-      <button class="nav" data-view="pods" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Pods</button>
+      <button class="nav" data-view="pods" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Pods<span class="count" id="navPodsBad" hidden></span></button>
       <button class="nav" data-view="deployments" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>Deployments</button>
       <div class="group">Agent</div>
       <button class="nav" data-view="diagnose" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Diagnose</button>
@@ -220,9 +266,12 @@
     </div>
   </aside>
 
-  <div>
-    <header class="topbar">
-      <h1 id="viewTitle">Overview</h1>
+  <div class="content">
+    <header class="pagehead">
+      <div>
+        <h1 id="viewTitle">Overview</h1>
+        <p class="subtitle" id="viewSub"></p>
+      </div>
       <div class="controls">
         <label class="ns">Namespace <input id="namespace" value="demo" required maxlength="63"></label>
         <span class="pill" id="live" role="status"><span class="dot"></span><span id="liveText">Live</span></span>
@@ -234,40 +283,67 @@
     <main>
       <!-- ===== Overview ===== -->
       <section class="view" id="view-overview" aria-labelledby="viewTitle">
-        <p class="intro">The health of everything in this namespace, updated automatically.</p>
-        <div id="banner" class="banner" hidden>
-          <span id="bannerText"></span>
-          <button class="btn" id="bannerAction" type="button">Diagnose all failing pods</button>
-        </div>
-        <div class="stats">
-          <div class="panel stat"><strong id="sTotal">–</strong><span>Pods watched</span></div>
-          <div class="panel stat ok"><strong id="sHealthy">–</strong><span>Healthy</span></div>
-          <div class="panel stat bad"><strong id="sFailing">–</strong><span>Failing</span></div>
-          <div class="panel stat"><strong id="sRestarts">–</strong><span>Total restarts</span></div>
-        </div>
-        <div class="charts">
-          <div class="panel">
-            <h2>Pod health</h2><p class="sub">Healthy versus failing</p>
-            <div class="donut-wrap" id="donut"></div>
-          </div>
-          <div class="panel">
-            <h2>Restarts per pod</h2><p class="sub">The busiest crash loops first</p>
-            <div class="bars" id="bars"></div>
-          </div>
-          <div class="panel">
-            <h2>Failing pods over time</h2><p class="sub">Since you opened this page</p>
-            <div id="spark"></div>
-          </div>
-          <div class="panel">
-            <h2>Agent activity</h2><p class="sub">Since the app last started</p>
-            <div class="bars" id="agent"><p class="empty">Loading…</p></div>
-          </div>
+        <div class="bento">
+          <article class="card stat c3">
+            <div class="card-head"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></span><h2>Pods watched</h2>
+              <button class="round" type="button" data-go="pods" aria-label="Open the pod list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg></button></div>
+            <div class="big" id="sTotal">–</div>
+            <div class="delta-row" id="rTotal" hidden><span class="delta"></span><small></small></div>
+          </article>
+          <article class="card stat c3">
+            <div class="card-head"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span><h2>Healthy</h2>
+              <button class="round" type="button" data-go="pods" aria-label="Open the pod list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg></button></div>
+            <div class="big" id="sHealthy">–</div>
+            <div class="delta-row" id="rHealthy" hidden><span class="delta"></span><small></small></div>
+          </article>
+          <article class="card stat bad c3">
+            <div class="card-head"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5M12 17h.01"/><path d="M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></span><h2>Failing</h2>
+              <button class="round" type="button" data-go="alerts" aria-label="Open alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg></button></div>
+            <div class="big" id="sFailing">–</div>
+            <div class="delta-row" id="rFailing" hidden><span class="delta"></span><small></small></div>
+          </article>
+          <article class="card stat c3">
+            <div class="card-head"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg></span><h2>Total restarts</h2>
+              <button class="round" type="button" data-go="trends" aria-label="Open trends"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg></button></div>
+            <div class="big" id="sRestarts">–</div>
+            <div class="delta-row" id="rRestarts" hidden><span class="delta"></span><small></small></div>
+          </article>
+
+          <article class="card c8">
+            <div class="card-head"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9"/></svg></span><h2>Failing pods</h2><span class="chip info grow" id="chartRange">Last hour</span></div>
+            <div id="chartMain"></div>
+          </article>
+          <article class="card accent c4">
+            <div class="card-head"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg></span><h2>Insight</h2></div>
+            <p class="insight-text" id="insightText">Loading…</p>
+            <div class="segs" id="segs" aria-hidden="true"></div>
+            <button class="btn" id="insightAction" type="button" hidden>Diagnose it</button>
+          </article>
+
+          <article class="card c4">
+            <div class="card-head"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></span><h2>Pod map</h2></div>
+            <div class="map" id="map"></div>
+            <div class="legend"><span style="--c: var(--ok)">Healthy</span><span style="--c: var(--bad)">Failing</span></div>
+          </article>
+          <article class="card c4">
+            <div class="card-head"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20V10M12 20V4M18 20v-7"/></svg></span><h2>Restarts per pod</h2></div>
+            <div class="vbars" id="bars"></div>
+          </article>
+          <article class="card c4 wide">
+            <div class="card-head"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span><h2>Health score</h2></div>
+            <div id="gauge"></div>
+          </article>
+
+          <article class="card c12">
+            <div class="card-head"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></span><h2>Agent activity</h2><span class="chip info grow">Since the app started</span></div>
+            <div class="facts" id="agent"><p class="empty">Loading…</p></div>
+          </article>
         </div>
       </section>
 
       <!-- ===== Trends ===== -->
       <section class="view" id="view-trends" hidden>
-        <div class="toolbar">
+        <div class="toolbar tool" style="padding: 0">
           <p class="intro">History from Prometheus, so it covers the time before you opened this page.</p>
           <div class="seg" role="group" aria-label="Time range">
             <button type="button" data-hours="1" aria-pressed="true">1 hour</button>
@@ -275,38 +351,47 @@
             <button type="button" data-hours="24" aria-pressed="false">24 hours</button>
           </div>
         </div>
-        <div class="panel"><h2>Failing pods</h2><p class="sub">Pods stuck in CrashLoopBackOff or an image pull error</p><div id="chartFailing"></div></div>
-        <div class="panel"><h2>Total restarts</h2><p class="sub">Container restarts in this namespace</p><div id="chartRestarts"></div></div>
+        <div class="card"><div class="card-head"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9"/></svg></span><h2>Failing pods</h2></div><p class="sub">Pods stuck in CrashLoopBackOff or an image pull error</p><div id="chartFailing"></div></div>
+        <div class="card"><div class="card-head"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg></span><h2>Total restarts</h2></div><p class="sub">Container restarts in this namespace</p><div id="chartRestarts"></div></div>
       </section>
 
       <!-- ===== Alerts ===== -->
       <section class="view" id="view-alerts" hidden>
-        <p class="intro" id="alertsNote">Loading alerts…</p>
-        <ul class="list" id="alertList"></ul>
+        <div class="card tablecard">
+          <p class="intro tool" id="alertsNote">Loading alerts…</p>
+          <div class="thead"><span>Alert</span><span>Status</span><span>Firing for</span><span></span></div>
+          <div id="alertList"></div>
+        </div>
       </section>
 
       <!-- ===== Pods ===== -->
       <section class="view" id="view-pods" hidden>
-        <div class="toolbar">
-          <p class="intro" id="podsNote">Loading pods…</p>
-          <div class="seg" role="group" aria-label="Filter">
-            <button type="button" data-filter="all" aria-pressed="true">All</button>
-            <button type="button" data-filter="failing" aria-pressed="false">Failing</button>
+        <div class="card tablecard">
+          <div class="tool">
+            <p class="intro" id="podsNote">Loading pods…</p>
+            <div class="seg" role="group" aria-label="Filter">
+              <button type="button" data-filter="all" aria-pressed="true">All</button>
+              <button type="button" data-filter="failing" aria-pressed="false">Failing</button>
+            </div>
           </div>
+          <div class="thead"><span>Pod</span><span>Status</span><span>Restarts</span><span></span></div>
+          <div id="pods"></div>
         </div>
-        <div class="list" id="pods"></div>
       </section>
 
       <!-- ===== Deployments ===== -->
       <section class="view" id="view-deployments" hidden>
-        <p class="intro" id="depNote">Loading deployments…</p>
-        <ul class="list" id="depList"></ul>
+        <div class="card tablecard">
+          <p class="intro tool" id="depNote">Loading deployments…</p>
+          <div class="thead"><span>Deployment</span><span>Status</span><span>Ready</span><span></span></div>
+          <div id="depList"></div>
+        </div>
       </section>
 
       <!-- ===== Diagnose ===== -->
       <section class="view" id="view-diagnose" hidden>
-        <form class="panel" id="form">
-          <h2>Ask kube-medic</h2>
+        <form class="card" id="form">
+          <div class="card-head"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></span><h2>Ask kube-medic</h2></div>
           <p class="sub">It reads status, events and logs, then asks the AI for the cause and a fix.</p>
           <div class="ask">
             <input id="question" aria-label="Question" value="Why are my pods failing?" required minlength="3" maxlength="500">
@@ -317,9 +402,9 @@
 
         <p id="idle" class="empty">Pick a pod from the Pods section, or type a question above.</p>
 
-        <div class="panel" id="scan" hidden aria-live="polite">
+        <div class="card" id="scan" hidden aria-live="polite">
           <h2 id="scanTitle">Examining…</h2>
-          <p class="sub">This usually takes a few seconds.</p>
+          <p class="sub" style="margin-top: 4px">This usually takes a few seconds.</p>
           <ol id="steps">
             <li>Reading pod status</li>
             <li>Reading events</li>
@@ -331,9 +416,9 @@
           <div class="sk" style="height: 14px; width: 80%"></div>
         </div>
 
-        <div class="panel banner bad" id="error" hidden></div>
+        <div class="banner" id="error" hidden></div>
 
-        <article class="panel case" id="result" hidden>
+        <article class="card case" id="result" hidden>
           <div class="case-head"><h2 id="caseTitle"></h2><span class="chip" id="caseChip" hidden></span></div>
           <div id="report">
             <section>
@@ -364,18 +449,24 @@
 
       <!-- ===== Tickets ===== -->
       <section class="view" id="view-tickets" hidden>
-        <p class="intro" id="ticketsNote">Loading tickets…</p>
-        <ul class="list" id="ticketList"></ul>
+        <div class="card tablecard">
+          <p class="intro tool" id="ticketsNote">Loading tickets…</p>
+          <div class="thead"><span>Ticket</span><span>Status</span><span>Created</span><span></span></div>
+          <div id="ticketList"></div>
+        </div>
       </section>
 
       <!-- ===== History ===== -->
       <section class="view" id="view-history" hidden>
-        <div class="toolbar">
-          <p class="intro">Your recent questions. They are stored in this browser only.</p>
-          <button class="btn" id="clearHistory" type="button">Clear history</button>
+        <div class="card tablecard">
+          <div class="tool">
+            <p class="intro">Your recent questions. They are stored in this browser only.</p>
+            <button class="btn small" id="clearHistory" type="button">Clear history</button>
+          </div>
+          <div class="thead"><span>Question</span><span>Pod status</span><span>When</span><span></span></div>
+          <p id="noHistory" class="empty">Nothing yet. Run a diagnosis and it will appear here.</p>
+          <div id="history"></div>
         </div>
-        <p id="noHistory" class="empty">Nothing yet. Run a diagnosis and it will appear here.</p>
-        <ul class="list" id="history"></ul>
       </section>
     </main>
   </div>
@@ -386,7 +477,7 @@
   // pod logs and ticket titles are untrusted and must not run as HTML.
   // innerHTML is used below only for SVG built from numbers.
   const el = (id) => document.getElementById(id);
-  const state = { pods: [], samples: [], live: true, updated: null, error: null, filter: "all", pod: null, view: "overview", hours: 1 };
+  const state = { pods: [], samples: [], trend: null, live: true, updated: null, error: null, filter: "all", pod: null, view: "overview", hours: 1 };
   let report = null;
 
   function saved(key, fallback) {
@@ -413,14 +504,14 @@
   // ---------- Sections (sidebar) ----------
   // "poll" sections refresh every 5 seconds while open. Tickets only reload on Sync.
   const VIEWS = {
-    overview: { title: "Overview" },
-    trends: { title: "Trends", load: () => loadTrends(), poll: true },
-    alerts: { title: "Alerts", load: () => loadAlerts(), poll: true },
-    pods: { title: "Pods" },
-    deployments: { title: "Deployments", load: () => loadDeployments(), poll: true },
-    diagnose: { title: "Diagnose" },
-    tickets: { title: "Tickets", load: () => loadTickets(), poll: false },
-    history: { title: "History" },
+    overview: { title: "Overview", sub: "", load: () => loadOverviewTrend(), poll: true },
+    trends: { title: "Trends", sub: "How your namespace has behaved over time", load: () => loadTrends(), poll: true },
+    alerts: { title: "Alerts", sub: "What Alertmanager is firing right now", load: () => loadAlerts(), poll: true },
+    pods: { title: "Pods", sub: "Every pod in the namespace and how it is doing" },
+    deployments: { title: "Deployments", sub: "How many copies are ready, and which version runs", load: () => loadDeployments(), poll: true },
+    diagnose: { title: "Diagnose", sub: "Let the agent find the cause and suggest a fix" },
+    tickets: { title: "Tickets", sub: "The newest tickets in your Jira project", load: () => loadTickets(), poll: false },
+    history: { title: "History", sub: "Questions you asked recently" },
   };
   function show(view) {
     if (!VIEWS[view]) view = "overview";
@@ -431,19 +522,23 @@
       else button.removeAttribute("aria-current");
     }
     el("viewTitle").textContent = VIEWS[view].title;
+    el("viewSub").textContent = VIEWS[view].sub;
     document.title = `${VIEWS[view].title} · kube-medic`;
     history.replaceState(null, "", "#" + view);
+    if (view === "overview") renderOverview();
     VIEWS[view].load?.();
   }
   for (const button of document.querySelectorAll(".nav")) {
     button.addEventListener("click", () => show(button.dataset.view));
+  }
+  for (const button of document.querySelectorAll("[data-go]")) {
+    button.addEventListener("click", () => show(button.dataset.go));
   }
 
   // ---------- Dark mode ----------
   function setTheme(theme) {
     document.documentElement.dataset.theme = theme;
     el("theme").textContent = theme === "dark" ? "Light mode" : "Dark mode";
-    if (state.view === "trends") loadTrends(); // charts read colours from CSS
   }
   setTheme(saved("theme", matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
   el("theme").addEventListener("click", () => {
@@ -477,6 +572,22 @@
     show("diagnose");
     el("form").requestSubmit();
   }
+  // Table rows. A row is a button when clicking it does something.
+  function mainCell(title, subtitle, mono) {
+    const cell = make("div", "main");
+    const strong = make("strong");
+    strong.append(title);
+    cell.append(strong);
+    if (subtitle) cell.append(make("small", mono ? "mono" : "", subtitle));
+    return cell;
+  }
+  function tableRow(onClick, ...cells) {
+    const row = make(onClick ? "button" : "div", "trow");
+    if (onClick) { row.type = "button"; row.addEventListener("click", onClick); }
+    row.append(...cells);
+    return row;
+  }
+  const chip = (kind, label) => make("span", "chip " + kind, label);
 
   // ---------- Live status and sync ----------
   function renderLive() {
@@ -509,86 +620,161 @@
       state.pods = (await getJson(`/pods?namespace=${ns()}`)).pods;
       state.error = null;
       state.updated = Date.now();
-      state.samples = [...state.samples, { t: state.updated, failing: state.pods.filter((p) => !p.healthy).length }].slice(-60);
+      const failing = state.pods.filter((p) => !p.healthy).length;
+      state.samples = [...state.samples, {
+        t: state.updated, total: state.pods.length, failing, healthy: state.pods.length - failing,
+        restarts: state.pods.reduce((sum, p) => sum + p.restarts, 0),
+      }].slice(-360);
     } catch (error) {
       state.error = `Could not load pods (${error.message})`;
     }
     renderOverview();
     renderPodList();
+    const bad = state.pods.filter((p) => !p.healthy).length;
+    el("navPodsBad").hidden = bad === 0;
+    el("navPodsBad").textContent = bad;
   }
   el("namespace").addEventListener("change", () => {
-    state.pods = []; state.samples = []; state.pod = null; shownPods = "";
+    state.pods = []; state.samples = []; state.trend = null; state.pod = null; shownPods = "";
     updatePicked();
     loadAll(true);
   });
 
   // ---------- Overview ----------
+  function setDelta(id, key, badWhenUp, neutral) {
+    const row = el(id), s = state.samples;
+    row.hidden = s.length < 2 || state.error !== null;
+    if (row.hidden) return;
+    const diff = s[s.length - 1][key] - s[0][key];
+    const pill = row.querySelector(".delta");
+    pill.className = "delta " + (diff === 0 || neutral ? "flat" : (diff > 0) === badWhenUp ? "bad" : "good");
+    pill.textContent = diff === 0 ? "No change" : (diff > 0 ? "▲ " : "▼ ") + Math.abs(diff);
+    const minutes = Math.max(1, Math.round((s[s.length - 1].t - s[0].t) / 60000));
+    row.querySelector("small").textContent = `in the last ${minutes} min`;
+  }
+
+  // A line chart from [[unix seconds, value], ...] with a bubble on the latest point
+  function lineChart(target, points, unit) {
+    if (points.length < 2) {
+      target.replaceChildren(make("p", "empty", "No data yet. Prometheus needs a few minutes of scraping."));
+      return;
+    }
+    const W = 640, H = 220, left = 34, right = 14, top = 36, bottom = 26;
+    const peak = Math.max(1, Math.ceil(Math.max(...points.map((p) => p[1]))));
+    const x = (i) => left + (i / (points.length - 1)) * (W - left - right);
+    const y = (v) => top + (1 - v / peak) * (H - top - bottom);
+    const line = points.map((p, i) => `${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join(" ");
+    const clock = (t) => new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const last = points[points.length - 1];
+    const lx = x(points.length - 1), ly = y(last[1]);
+    const label = `${Math.round(last[1])} ${unit}`;
+    const bw = label.length * 6.4 + 18;
+    const bx = Math.min(Math.max(lx - bw / 2, left), W - right - bw);
+    const grid = [0, 0.5, 1].map((f) => {
+      const yy = y(peak * f).toFixed(1);
+      return `<line class="grid" x1="${left}" x2="${W - right}" y1="${yy}" y2="${yy}"></line><text x="${left - 6}" y="${(+yy + 3).toFixed(1)}" text-anchor="end">${Math.round(peak * f)}</text>`;
+    }).join("");
+    target.innerHTML = `<svg class="linechart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Chart, latest value ${label}">
+        ${grid}
+        <polygon points="${left},${H - bottom} ${line} ${W - right},${H - bottom}" fill="var(--accent)" opacity=".16"></polygon>
+        <polyline points="${line}" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></polyline>
+        <line class="grid" x1="${lx.toFixed(1)}" x2="${lx.toFixed(1)}" y1="${(ly - 6).toFixed(1)}" y2="${H - bottom}"></line>
+        <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="5" fill="var(--panel)" stroke="var(--accent)" stroke-width="3"></circle>
+        <rect x="${bx.toFixed(1)}" y="${Math.max(2, ly - 34).toFixed(1)}" width="${bw.toFixed(1)}" height="24" rx="12" fill="var(--btn-bg)"></rect>
+        <text class="bubble-text" x="${(bx + bw / 2).toFixed(1)}" y="${Math.max(2, ly - 34) + 16}" text-anchor="middle">${label}</text>
+        <text x="${left}" y="${H - 8}">${clock(points[0][0])}</text>
+        <text x="${W / 2}" y="${H - 8}" text-anchor="middle">${clock(points[Math.floor(points.length / 2)][0])}</text>
+        <text x="${W - right}" y="${H - 8}" text-anchor="end">${clock(last[0])}</text>
+      </svg>`;
+  }
+
   function renderOverview() {
-    const pods = state.pods;
-    const failing = pods.filter((p) => !p.healthy).length;
+    const pods = state.pods, s = state.samples;
+    const bad = pods.filter((p) => !p.healthy);
     const restarts = pods.reduce((sum, p) => sum + p.restarts, 0);
-    el("sTotal").textContent = state.error ? "–" : pods.length;
-    el("sHealthy").textContent = state.error ? "–" : pods.length - failing;
-    el("sFailing").textContent = state.error ? "–" : failing;
-    el("sRestarts").textContent = state.error ? "–" : restarts;
+    const dash = state.error !== null;
+    el("sTotal").textContent = dash ? "–" : pods.length;
+    el("sHealthy").textContent = dash ? "–" : pods.length - bad.length;
+    el("sFailing").textContent = dash ? "–" : bad.length;
+    el("sRestarts").textContent = dash ? "–" : restarts;
+    setDelta("rTotal", "total", false, true);
+    setDelta("rHealthy", "healthy", false);
+    setDelta("rFailing", "failing", true);
+    setDelta("rRestarts", "restarts", true);
 
-    const banner = el("banner");
-    banner.hidden = state.error !== null || pods.length === 0;
-    if (!banner.hidden) {
-      banner.className = "banner " + (failing ? "bad" : "ok");
-      el("bannerText").textContent = failing
-        ? `${failing} of ${pods.length} pods need attention.`
-        : `All clear: ${pods.length} of ${pods.length} pods are healthy.`;
-      el("bannerAction").hidden = failing === 0;
+    if (state.view === "overview") {
+      el("viewSub").textContent = dash ? state.error
+        : !pods.length ? "No pods in this namespace"
+        : bad.length ? `${bad.length} of ${pods.length} pods need attention in ${el("namespace").value.trim()}`
+        : `All ${pods.length} pods are healthy in ${el("namespace").value.trim()}`;
     }
 
-    // Donut: a circle whose circumference is 100, so dash lengths are percentages
-    const failPct = pods.length ? (failing / pods.length) * 100 : 0;
-    if (pods.length) {
-      el("donut").innerHTML = `<svg class="donut" viewBox="0 0 42 42" role="img" aria-label="${pods.length - failing} healthy, ${failing} failing">
-           <circle cx="21" cy="21" r="15.9155" fill="none" stroke="var(--ok)" stroke-width="6"></circle>
-           <circle cx="21" cy="21" r="15.9155" fill="none" stroke="var(--bad)" stroke-width="6" stroke-dasharray="${failPct} ${100 - failPct}" stroke-dashoffset="25"></circle>
-           <text x="21" y="23.5" text-anchor="middle">${Math.round(100 - failPct)}%</text>
-         </svg>
-         <ul class="legend">
-           <li style="--c: var(--ok)">${pods.length - failing} healthy</li>
-           <li style="--c: var(--bad)">${failing} failing</li>
-         </ul>`;
-    } else {
-      el("donut").replaceChildren(make("p", "empty", state.error || "No pods in this namespace."));
-    }
+    // Main chart: Prometheus history, or what this page has seen so far
+    const history = state.trend || s.map((p) => [p.t / 1000, p.failing]);
+    el("chartRange").textContent = state.trend ? "Last hour" : "Since page opened";
+    lineChart(el("chartMain"), history, "failing");
 
+    // Insight (worked out from the data, not from the AI)
+    const worst = [...bad].sort((a, b) => b.restarts - a.restarts)[0];
+    const text = el("insightText");
+    if (dash) text.textContent = "No data yet.";
+    else if (!pods.length) text.textContent = "There are no pods in this namespace.";
+    else if (!worst) text.textContent = `All ${pods.length} pods are healthy. Nothing needs attention.`;
+    else {
+      const mark = make("mark", "", worst.name);
+      text.replaceChildren(`${bad.length} of ${pods.length} pods are failing. `, mark,
+        worst.restarts ? ` has restarted ${worst.restarts} times.` : ` is stuck in ${worst.status}.`);
+    }
+    const filled = pods.length ? Math.round(((pods.length - bad.length) / pods.length) * 10) : 0;
+    el("segs").replaceChildren(...Array.from({ length: 10 }, (_, i) => make("i", i < filled ? "on" : "")));
+    el("insightAction").hidden = !worst;
+    if (worst) el("insightAction").textContent = `Diagnose ${worst.name}`;
+    el("insightAction").onclick = () => worst && diagnosePod(worst.name);
+
+    // Pod map: one square per pod
+    el("map").replaceChildren(...(pods.length ? pods.map((pod) => {
+      const cell = make("button", "cell" + (pod.healthy ? "" : " bad"));
+      cell.type = "button";
+      cell.title = `${pod.name}: ${pod.status}`;
+      cell.setAttribute("aria-label", `${pod.name}: ${pod.status}. Diagnose`);
+      cell.addEventListener("click", () => diagnosePod(pod.name));
+      return cell;
+    }) : [make("p", "empty", state.error || "No pods in this namespace.")]));
+
+    // Restarts per pod: vertical bars, the biggest one highlighted
     const top = [...pods].filter((p) => p.restarts > 0).sort((a, b) => b.restarts - a.restarts).slice(0, 6);
     const max = top.length ? top[0].restarts : 1;
-    el("bars").replaceChildren(...(top.length ? top.map((pod) => {
-      const row = make("div", "bar-row");
-      const fill = make("div", "fill" + (pod.healthy ? "" : " bad"));
-      fill.style.width = Math.max(4, (pod.restarts / max) * 100) + "%";
-      const track = make("div", "track");
+    el("bars").replaceChildren(...(top.length ? top.map((pod, i) => {
+      const col = make("div", "vbar" + (i === 0 ? " hi" : ""));
+      const fill = make("div", "vfill");
+      fill.style.height = Math.max(6, (pod.restarts / max) * 100) + "%";
+      const track = make("div", "vtrack");
       track.append(fill);
-      row.append(make("span", "name", pod.name), track, make("span", "num", pod.restarts));
-      return row;
+      col.append(make("span", "val", pod.restarts), track, make("span", "vlabel", pod.name));
+      col.title = `${pod.name}: ${pod.restarts} restarts`;
+      return col;
     }) : [make("p", "empty", "No restarts. Nothing is crash looping.")]));
 
-    const samples = state.samples;
-    if (samples.length < 2) {
-      el("spark").replaceChildren(make("p", "empty", "Collecting data… a point is added every 5 seconds."));
-    } else {
-      const peak = Math.max(1, ...samples.map((s) => s.failing));
-      const points = samples.map((s, i) => `${(i / (samples.length - 1)) * 300},${80 - (s.failing / peak) * 70}`);
-      el("spark").innerHTML = `<svg class="spark" viewBox="0 0 300 90" preserveAspectRatio="none" role="img" aria-label="Failing pods over time, now ${samples[samples.length - 1].failing}">
-          <polygon points="0,80 ${points.join(" ")} 300,80" fill="var(--accent)" opacity=".18"></polygon>
-          <polyline points="${points.join(" ")}" fill="none" stroke="var(--accent)" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"></polyline>
-        </svg>`;
-    }
+    // Health score gauge: 21 ticks around a half circle
+    const pct = pods.length ? Math.round(((pods.length - bad.length) / pods.length) * 100) : null;
+    const N = 21, on = pct === null ? 0 : Math.round((pct / 100) * N);
+    const ticks = Array.from({ length: N }, (_, i) => {
+      const a = Math.PI + (i / (N - 1)) * Math.PI;
+      const c = Math.cos(a), si = Math.sin(a);
+      return `<line x1="${(100 + 62 * c).toFixed(1)}" y1="${(100 + 62 * si).toFixed(1)}" x2="${(100 + 88 * c).toFixed(1)}" y2="${(100 + 88 * si).toFixed(1)}" stroke="${i < on ? "var(--accent)" : "var(--tick)"}" stroke-width="7" stroke-linecap="round"></line>`;
+    }).join("");
+    el("gauge").innerHTML = `<svg class="gauge" viewBox="0 0 200 118" role="img" aria-label="Health score ${pct === null ? "unknown" : pct + " percent"}">
+        ${ticks}<text class="num" x="100" y="92" text-anchor="middle">${pct === null ? "–" : pct + "%"}</text>
+        <text class="cap" x="100" y="110" text-anchor="middle">of pods healthy</text></svg>`;
   }
-  el("bannerAction").addEventListener("click", () => {
-    state.pod = null;
-    el("question").value = "Why are my pods failing?";
-    updatePicked();
-    show("diagnose");
-    el("form").requestSubmit();
-  });
+  async function loadOverviewTrend() {
+    try {
+      state.trend = (await getJson(`/trends?namespace=${ns()}&hours=1`)).failing;
+    } catch {
+      state.trend = null; // fall back to what this page has seen
+    }
+    renderOverview();
+  }
 
   // ---------- Agent activity: read the app's own /metrics ----------
   async function loadAgent() {
@@ -608,10 +794,9 @@
       const rows = [["Diagnoses run", total], ["Answered by AI", outcomes.answered || 0], ["AI errors", outcomes.model_error || 0],
         ["Average AI time", count ? (sum / count).toFixed(1) + " s" : "–"]];
       el("agent").replaceChildren(...rows.map(([label, value]) => {
-        const row = make("div", "bar-row");
-        row.style.gridTemplateColumns = "1fr auto";
-        row.append(make("span", "name", label), make("strong", "num", value));
-        return row;
+        const fact = make("div", "fact");
+        fact.append(make("strong", "", value), make("span", "", label));
+        return fact;
       }));
     } catch {
       el("agent").replaceChildren(make("p", "empty", "Metrics are not available."));
@@ -619,38 +804,11 @@
   }
 
   // ---------- Trends: GET /trends ----------
-  // Draws a line chart from [[unix seconds, value], ...]
-  function lineChart(target, points) {
-    if (points.length < 2) {
-      target.replaceChildren(make("p", "empty", "No data yet. Prometheus needs a few minutes of scraping."));
-      return;
-    }
-    const W = 600, H = 200, left = 34, right = 10, top = 10, bottom = 26;
-    const peak = Math.max(1, Math.ceil(Math.max(...points.map((p) => p[1]))));
-    const x = (i) => left + (i / (points.length - 1)) * (W - left - right);
-    const y = (v) => top + (1 - v / peak) * (H - top - bottom);
-    const line = points.map((p, i) => `${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join(" ");
-    const clock = (t) => new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    const last = points[points.length - 1];
-    const grid = [0, 0.5, 1].map((f) => {
-      const yy = y(peak * f).toFixed(1);
-      return `<line class="grid" x1="${left}" x2="${W - right}" y1="${yy}" y2="${yy}"></line><text x="${left - 6}" y="${(+yy + 3).toFixed(1)}" text-anchor="end">${Math.round(peak * f)}</text>`;
-    }).join("");
-    target.innerHTML = `<svg class="linechart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Chart, latest value ${last[1]}">
-        ${grid}
-        <polygon points="${left},${H - bottom} ${line} ${W - right},${H - bottom}" fill="var(--accent)" opacity=".18"></polygon>
-        <polyline points="${line}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"></polyline>
-        <circle cx="${x(points.length - 1).toFixed(1)}" cy="${y(last[1]).toFixed(1)}" r="4" fill="var(--accent)"></circle>
-        <text x="${left}" y="${H - 8}">${clock(points[0][0])}</text>
-        <text x="${W / 2}" y="${H - 8}" text-anchor="middle">${clock(points[Math.floor(points.length / 2)][0])}</text>
-        <text x="${W - right}" y="${H - 8}" text-anchor="end">${clock(last[0])}</text>
-      </svg>`;
-  }
   async function loadTrends() {
     try {
       const data = await getJson(`/trends?namespace=${ns()}&hours=${state.hours}`);
-      lineChart(el("chartFailing"), data.failing);
-      lineChart(el("chartRestarts"), data.restarts);
+      lineChart(el("chartFailing"), data.failing, "failing");
+      lineChart(el("chartRestarts"), data.restarts, "restarts");
     } catch (error) {
       for (const id of ["chartFailing", "chartRestarts"]) el(id).replaceChildren(make("p", "empty", notReady("trends", error)));
     }
@@ -671,19 +829,19 @@
         ? `${alerts.length} firing alert${alerts.length === 1 ? "" : "s"} in this namespace.`
         : "No firing alerts. Everything is quiet.";
       el("alertList").replaceChildren(...alerts.map((alert) => {
-        const item = make("li", "row sick");
-        const text = make("div");
-        text.append(make("strong", "", alert.pod || alert.name), make("small", "", `${alert.name} · ${alert.severity || "no severity"}`));
-        item.append(make("span", "chip bad", "FIRING"), text, make("span", "badge", "since " + ago(Date.parse(alert.since)).replace(" ago", "")));
+        let action = make("span");
         if (alert.pod) {
-          const go = make("button", "btn", "Diagnose");
-          go.type = "button";
-          go.addEventListener("click", () => diagnosePod(alert.pod));
-          item.append(go);
-        } else {
-          item.append(make("span"));
+          action = make("button", "btn small", "Diagnose");
+          action.type = "button";
+          action.style.justifySelf = "end";
+          action.addEventListener("click", () => diagnosePod(alert.pod));
         }
-        return item;
+        const since = Date.parse(alert.since);
+        return tableRow(null,
+          mainCell(alert.pod || alert.name, `${alert.name} · ${alert.severity || "no severity"}`),
+          chip("bad", "FIRING"),
+          make("span", "badge", Number.isNaN(since) ? "" : ago(since).replace(" ago", "")),
+          action);
       }));
     } catch (error) {
       el("alertsNote").textContent = notReady("alerts", error);
@@ -691,7 +849,7 @@
     }
   }
 
-  // ---------- Pods list (vertical) ----------
+  // ---------- Pods list (a table) ----------
   let shownPods = "";
   function renderPodList() {
     el("podsNote").textContent = state.error
@@ -702,14 +860,10 @@
     if (latest === shownPods) return;
     shownPods = latest;
     el("pods").replaceChildren(...list.map((pod) => {
-      const row = make("button", "row" + (pod.healthy ? "" : " sick"));
-      row.type = "button";
-      const name = make("div");
-      name.append(make("strong", "", pod.name), make("small", "", pod.status));
       const [kind, label] = chipFor(pod);
-      row.append(make("span", "chip " + kind, label), name, make("span", "badge", `${pod.restarts} restarts`), make("span", "go", "Diagnose →"));
-      row.addEventListener("click", () => diagnosePod(pod.name));
-      return row;
+      return tableRow(() => diagnosePod(pod.name),
+        mainCell(pod.name, pod.status), chip(kind, label),
+        make("span", "badge", `${pod.restarts} restarts`), make("span", "go", "Diagnose"));
     }));
     if (!list.length && state.pods.length) el("pods").replaceChildren(make("p", "empty", "No failing pods. Nice."));
   }
@@ -730,17 +884,13 @@
         : "No deployments in this namespace. Pods here were created directly.";
       el("depList").replaceChildren(...deployments.map((dep) => {
         const healthy = dep.desired > 0 && dep.ready === dep.desired;
-        const item = make("li", "row" + (healthy ? "" : " sick"));
-        const text = make("div");
-        text.append(make("strong", "", dep.name), make("small", "mono", dep.image));
         const meter = make("div", "meter");
         const track = make("div", "track");
         const fill = make("div", "fill" + (healthy ? "" : " bad"));
         fill.style.width = (dep.desired ? Math.min(100, (dep.ready / dep.desired) * 100) : 0) + "%";
         track.append(fill);
         meter.append(make("span", "", `${dep.ready} of ${dep.desired} ready`), track);
-        item.append(make("span", "chip " + (healthy ? "ok" : "bad"), healthy ? "HEALTHY" : "DEGRADED"), text, meter, make("span"));
-        return item;
+        return tableRow(null, mainCell(dep.name, dep.image, true), chip(healthy ? "ok" : "bad", healthy ? "HEALTHY" : "DEGRADED"), meter, make("span"));
       }));
     } catch (error) {
       el("depNote").textContent = notReady("deployments", error);
@@ -754,22 +904,15 @@
       const { tickets } = await getJson("/tickets");
       el("ticketsNote").textContent = tickets.length ? "The most recent Jira tickets in your project." : "No tickets yet.";
       el("ticketList").replaceChildren(...tickets.map((ticket) => {
-        const item = make("li", "row info");
-        const text = make("div");
-        const title = make("strong");
+        let title = `${ticket.key} · ${ticket.summary}`;
         if (ticket.url?.startsWith("https://")) {
-          const link = make("a", "", `${ticket.key} · ${ticket.summary}`);
-          link.href = ticket.url; link.target = "_blank"; link.rel = "noopener";
-          title.append(link);
-        } else {
-          title.textContent = `${ticket.key} · ${ticket.summary}`;
+          title = make("a", "", title);
+          title.href = ticket.url; title.target = "_blank"; title.rel = "noopener";
         }
-        text.append(title);
         const done = /done|resolved|closed/i.test(ticket.status);
         const when = Date.parse(ticket.created);
-        item.append(make("span", "chip " + (done ? "ok" : "info"), String(ticket.status).toUpperCase()), text,
+        return tableRow(null, mainCell(title), chip(done ? "ok" : "info", String(ticket.status).toUpperCase()),
           make("span", "badge", Number.isNaN(when) ? "" : ago(when)), make("span"));
-        return item;
       }));
     } catch (error) {
       el("ticketsNote").textContent = notReady("tickets", error);
@@ -913,25 +1056,16 @@
     const entries = saved("history", []);
     el("noHistory").hidden = entries.length > 0;
     el("clearHistory").hidden = entries.length === 0;
-    el("history").replaceChildren(...entries.map((entry) => {
-      const row = make("button", "row info");
-      row.type = "button";
-      const text = make("div");
-      text.append(make("strong", "", entry.pod || entry.question), make("small", "", `${entry.namespace} · ${entry.question}`));
-      row.append(make("span", "chip " + (entry.status ? entry.status[0] : "info"), entry.status ? entry.status[1] : "QUESTION"),
-        text, make("span", "badge", ago(entry.time)), make("span", "go", "Ask again →"));
-      row.addEventListener("click", () => {
-        el("namespace").value = entry.namespace;
-        el("question").value = entry.question;
-        state.pod = entry.pod;
-        updatePicked();
-        show("diagnose");
-        el("form").requestSubmit();
-      });
-      const item = make("li");
-      item.append(row);
-      return item;
-    }));
+    el("history").replaceChildren(...entries.map((entry) => tableRow(() => {
+      el("namespace").value = entry.namespace;
+      el("question").value = entry.question;
+      state.pod = entry.pod;
+      updatePicked();
+      show("diagnose");
+      el("form").requestSubmit();
+    }, mainCell(entry.pod || entry.question, `${entry.namespace} · ${entry.question}`),
+      entry.status ? chip(entry.status[0], entry.status[1]) : chip("info", "QUESTION"),
+      make("span", "badge", ago(entry.time)), make("span", "go", "Ask again"))));
   }
   el("clearHistory").addEventListener("click", () => { localStorage.removeItem("history"); renderHistory(); });
   setInterval(renderHistory, 30000);

@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: kube-medic-public
+  namespace: kube-medic
+spec:
+  type: LoadBalancer          # AWS creates a public load balancer for this
+  selector:
+    app: kube-medic           # sends traffic to the same pods
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8000
+  loadBalancerSourceRanges:   # only these addresses may connect
+    - YOUR_IP/32
