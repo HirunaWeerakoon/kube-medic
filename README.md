@@ -2,19 +2,35 @@
 
 ![CI](https://github.com/HirunaWeerakoon/kube-medic/actions/workflows/ci.yml/badge.svg)
 
+![Python](https://img.shields.io/badge/Python_3.13-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
+![Kubernetes](https://img.shields.io/badge/Kubernetes-326CE5?logo=kubernetes&logoColor=white)
+![Terraform](https://img.shields.io/badge/Terraform-7B42BC?logo=terraform&logoColor=white)
+![AWS EKS](https://img.shields.io/badge/AWS_EKS-FF9900?logo=amazoneks&logoColor=white)
+![AWS ECR](https://img.shields.io/badge/AWS_ECR-FF9900?logo=amazonwebservices&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?logo=githubactions&logoColor=white)
+![Prometheus](https://img.shields.io/badge/Prometheus-E6522C?logo=prometheus&logoColor=white)
+![Helm](https://img.shields.io/badge/Helm-0F1689?logo=helm&logoColor=white)
+![Trivy](https://img.shields.io/badge/Trivy-1904DA?logo=aquasecurity&logoColor=white)
+![Gemini](https://img.shields.io/badge/Google_Gemini-8E75B2?logo=googlegemini&logoColor=white)
+![Jira](https://img.shields.io/badge/Jira-0052CC?logo=jira&logoColor=white)
+![Slack](https://img.shields.io/badge/Slack-4A154B?logo=slack&logoColor=white)
+![pytest](https://img.shields.io/badge/pytest-0A9EDC?logo=pytest&logoColor=white)
+
 **An AI SRE agent for Kubernetes.** When a pod starts failing, kube-medic reads the cluster (read-only), asks an AI model for the root cause and a fix, opens a Jira ticket and a Slack incident channel, and writes a final report when the pod recovers. A web dashboard shows the health of the cluster and lets you ask the agent questions yourself.
 
 It runs on AWS EKS, is built with Terraform, and is deployed by a GitHub Actions pipeline that never stores an AWS key.
 
-<!--
-Add these after you record the demo and take the screenshots (put the images in docs/images/):
+[![Watch the demo](https://img.youtube.com/vi/1r7ZKQKkQ8Y/maxresdefault.jpg)](https://youtu.be/1r7ZKQKkQ8Y)
 
-[Watch the 4 minute demo](PUT-THE-VIDEO-LINK-HERE)
+*Click the picture to watch the demo on YouTube.*
 
-![Overview](docs/images/overview.png)
-![Diagnosis](docs/images/diagnose.png)
-![Slack incident channel](docs/images/slack.png)
--->
+| Dashboard overview | Diagnosis with evidence |
+|---|---|
+| ![Overview](docs/images/overview.jpg) | ![Diagnosis](docs/images/diagnose.jpg) |
+
+![Slack incident channel with the recovery message and final report](docs/images/slack.png)
 
 ## Contents
 

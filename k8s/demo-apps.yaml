@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: web, namespace: demo}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: web}}
+  template:
+    metadata: {labels: {app: web}}
+    spec:
+      containers:
+        - {name: web, image: "nginx:1.27"}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: cart, namespace: demo}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: cart}}
+  template:
+    metadata: {labels: {app: cart}}
+    spec:
+      containers:
+        - {name: cart, image: "nginx:1.27"}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: search, namespace: demo}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: search}}
+  template:
+    metadata: {labels: {app: search}}
+    spec:
+      containers:
+        - {name: search, image: "nginx:1.27"}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: checkout, namespace: demo}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: checkout}}
+  template:
+    metadata:
+      labels: {app: checkout}
+      annotations:
+        kube-medic/owner: "U0CRTB67BRD"
+    spec:
+      containers:
+        - name: checkout
+          image: busybox:1.36
+          command: ["sh", "-c"]
+          args:
+            - |
+              if [ -z "$DATABASE_URL" ]; then
+                echo "ERROR: DATABASE_URL is not set"; exit 1
+              fi
+              echo "checkout started"; sleep 3600
